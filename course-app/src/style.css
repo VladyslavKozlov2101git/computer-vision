@@ -371,9 +371,9 @@ h3 {
 .rail__progress-fill {
   display: block;
   height: 100%;
-  width: 33.3%;
   border-radius: 99px;
   background: linear-gradient(90deg, #0e7c86, #7fd6db);
+  transition: width 0.3s ease;
 }
 
 .rail-overlay {
@@ -1166,8 +1166,6 @@ h3 {
   line-height: 1.1;
   letter-spacing: -0.022em;
   text-wrap: balance;
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 .lesson-hero__sub {
@@ -1439,8 +1437,6 @@ h3 {
   line-height: 1.03;
   letter-spacing: -0.032em;
   text-wrap: balance;
-  overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 .home-hero__lead {
@@ -2375,7 +2371,9 @@ a.lesson-card:hover {
   }
 
   .home-hero__title {
-    font-size: clamp(1.85rem, 8.8vw, 2.35rem);
+    font-size: clamp(1.65rem, 8vw, 2.2rem);
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
 
   .lesson-hero__title {

@@ -1,7 +1,7 @@
 # CV Atlas
 
-Vue 3 + Vite reader for the personal computer-vision course. Lessons 01–03 are live;
-the glossary (54 terms) is shared by every lesson through inline term links.
+Vue 3 + Vite reader for the personal computer-vision course. All nine lessons are live;
+the glossary (103 terms) is shared by every lesson through inline term links.
 
 ## Run
 
@@ -29,7 +29,8 @@ src/
 │   └── lessons/
 │       ├── lesson-01.js     # theory + practice blocks
 │       ├── lesson-02.js
-│       ├── lesson-03.js
+│       ├── ...
+│       ├── lesson-09.js
 │       └── index.js         # lesson registry + 01–09 roadmap
 ├── components/              # TermLink, RichText, CodeBlock, Quiz, Checklist, drawer
 ├── views/                   # Home, Lesson, Glossary
