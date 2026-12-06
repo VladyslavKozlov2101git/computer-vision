@@ -1,303 +1,311 @@
 export default {
   number: '02',
-  slug: 'validation-metrics',
-  title: 'Валідація без витоку: mAP, precision/recall, F1',
-  subtitle: 'Чесні метрики за grouped split замість «візуальної перевірки»',
+  slug: 'edges-contours',
+  title: 'Краї, морфологія та контури',
+  subtitle: 'Sobel, Canny, erode/dilate і підрахунок плям до нейромереж',
   eyebrow: 'Заняття 02',
   time: '50 хв теорії · 90 хв практики',
-  source: 'personal-course/02-validation-metrics',
-  tags: ['mAP', 'IoU', 'grouped split'],
+  source: 'Beetroot Academy, заняття 2 · personal-course/02',
+  tags: ['Sobel', 'Canny', 'contours'],
   result:
-    'Звіт mAP@0.5, mAP@[.5:.95] і precision/recall/F1 за grouped split — по полях і датах, а не по плитках.',
+    'Робочий класичний пайплайн «фільтр → краї → морфологія → контури → bbox» і підрахунок плям на плитці.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
-      text: 'Мета й зв’язок із дисертацією',
+      text: 'Навіщо це заняття',
     },
     {
       type: 'p',
-      text: 'У вашому `README` плиток прямо сказано: **mAP у статтю не ставити** — 15 позитивів перекриваються на 83 %, і випадковий split закидає дублікати у valid/test, завищуючи метрику.',
+      text: 'Вирва на знімку — це світла пляма з темнішим або світлішим контуром. Класичний CV уміє знаходити такі межі без навчання: {{edge}} → {{morphology}} → {{contour}}.',
     },
     {
       type: 'p',
-      text: 'Це чесна позиція, але вона лишає роботу без числової метрики якості. Заняття дає правильну {{grouped-split}} і метрики, які можна захистити.',
+      text: 'Це не замінює YOLO, але дає розуміння, що таке межа, площа й {{bbox}}, і допомагає чистіше розмічати маски та аналізувати помилки.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'Звіт `mAP@0.5`, `mAP@[.5:.95]`, `precision/recall/F1` за {{grouped-split}} — по полях і датах, а не по плитках.',
+      text: 'Пайплайн {{edge}} → {{morphology}} → {{contour}} → {{bbox}} і таблиця підрахунку плям на crater/background плитках.',
     },
     {
       type: 'h2',
-      id: 'leakage',
-      num: '02',
-      text: 'Витік даних',
+      id: 'edges',
+      text: 'Градієнти й краї',
     },
     {
       type: 'p',
-      text: 'Якщо сусідні {{tile}} перекриваються або це той самий клаптик у різні дати, вони не незалежні. Потрапляння «близнюка» у train і valid — це {{data-leakage}}, і метрика стає оптимістичною.',
-    },
-    {
-      type: 'p',
-      text: 'Лікування — {{grouped-split}}: split за полем, датою або географічним блоком, а не по плитках.',
-    },
-    {
-      type: 'h2',
-      id: 'iou',
-      num: '03',
-      text: 'IoU',
-    },
-    {
-      type: 'p',
-      text: '{{iou}} = площа перетину / площа об’єднання двох рамок. Передбачення «правильне», якщо IoU ≥ поріг: 0,5 для `mAP@0.5`.',
-    },
-    {
-      type: 'h2',
-      id: 'prf',
-      num: '04',
-      text: 'Precision, Recall, F1',
+      text: '{{edge}} — це місце, де яскравість різко змінюється. {{sobel}} оцінює похідну по горизонталі й вертикалі; разом вони дають величину градієнта.',
     },
     {
       type: 'ul',
       items: [
-        '**{{precision}}** = TP / (TP + FP) — частка правильних серед усіх детекцій.',
-        '**{{recall}}** = TP / (TP + FN) — частка знайдених серед усіх справжніх.',
-        '**{{f1}}** = 2·P·R / (P + R) — гармонійне середнє.',
+        'Горизонтальний Sobel реагує на вертикальні межі.',
+        'Вертикальний Sobel реагує на горизонтальні межі.',
+        'Величина градієнта = `sqrt(gx² + gy²)`; вона показує силу краю.',
       ],
     },
     {
+      type: 'h2',
+      id: 'canny',
+      text: 'Детектор Canny',
+    },
+    {
       type: 'p',
-      text: 'Поріг {{confidence}} керує обміном: вище поріг → precision росте, recall падає. Це не «покращення», а зсув робочої точки.',
+      text: '{{canny}} — багатокроковий детектор: розмиття, градієнти, придушення не-максимумів, подвійний поріг і з’єднання слабких країв із сильними. Тому він дає тонші й чистіші межі, ніж сирий Sobel.',
+    },
+    {
+      type: 'callout',
+      tone: 'note',
+      title: 'Два пороги',
+      text: 'Нижній поріг прибирає шум, верхній лишає впевнені краї. Слабкий край виживає, лише якщо з’єднаний із сильним. Для вирв це добре працює на контрастних кільцях.',
     },
     {
       type: 'h2',
-      id: 'ap',
-      num: '05',
-      text: 'AP і mAP',
-    },
-    {
-      type: 'ul',
-      items: [
-        '**{{ap}}** — площа під {{pr-curve}} для одного класу при зміні порогу.',
-        '**mAP@0.5** — середнє AP при IoU 0,5.',
-        '**mAP@[.5:.95]** — середнє AP по IoU від 0,5 до 0,95 кроком 0,05 (суворіша, стандарт COCO).',
-      ],
+      id: 'morphology',
+      text: 'Морфологія',
     },
     {
       type: 'p',
-      text: 'Різниця між ними — це суворість до точності локалізації. `mAP@[.5:.95]` карає за неточні рамки, а не лише за «є/нема».',
+      text: '{{morphology}} працює з бінарною маскою: {{erosion}} звужує білі області, {{dilation}} розширює. Комбінації: opening (erosion → dilation) прибирає дрібний шум, closing (dilation → erosion) закриває дірки.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `import cv2, numpy as np
+kernel = np.ones((3,3), np.uint8)
+eroded  = cv2.erode(mask, kernel, iterations=1)
+dilated = cv2.dilate(mask, kernel, iterations=1)
+opened  = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+closed  = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)`,
     },
     {
       type: 'h2',
-      id: 'errors',
-      num: '06',
-      text: 'Аналіз помилок',
+      id: 'contours',
+      text: 'Контури й рамки',
     },
     {
       type: 'p',
-      text: 'Розкладіть {{tp-fp-fn}} на категорії: хибні на текстурах (кущі, тіні), пропуски дрібних вирв, дублі на межах тайлів, помилки класу чи розміру. Це дає план покращення, а не одне число.',
+      text: '{{contour}} — замкнена межа білої області. `cv2.findContours` повертає контури, для кожного можна порахувати площу, периметр і побудувати {{bbox}}. Так класичний CV рахує об’єкти.',
+    },
+    {
+      type: 'p',
+      text: '{{connected-components}} — альтернативний спосіб: кожній зв’язаній білій області дається номер. Це зручно для простого {{object-counting}} без контурів.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+boxes = []
+for c in contours:
+    area = cv2.contourArea(c)
+    if area < 20:
+        continue
+    x, y, w, h = cv2.boundingRect(c)
+    boxes.append((x, y, w, h, area))
+print("objects:", len(boxes))`,
     },
     {
       type: 'h2',
       id: 'plain',
-      num: '07',
       text: 'На пальцях',
     },
     {
       type: 'callout',
       tone: 'idea',
-      title: 'Стрілець',
-      text: '**Precision** — зі ста пострілів скільки влучили в мішень, а не в паркан. **Recall** — зі ста мішеней скільки він уразив, а не проґавив. Можна бути точним, але стріляти рідко, або стріляти по всьому полю. **mAP** — це оцінка всієї «кривої якості» стрільця, а не одного пострілу.',
+      title: 'Олівець, гумка й лінійка',
+      text: '{{edge}} — це лінія, де світле зустрічає темне. {{morphology}} — гумка, що стирає дрібні піщинки, і маркер, що товщить лінію. {{contour}} — олівець, що обводить пляму, а {{bbox}} — лінійка, що ставить навколо неї прямокутник.',
     },
     {
       type: 'h2',
       id: 'quiz',
-      num: '08',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
       items: [
         {
-          q: 'Чому випадковий split плиток із перекриттям 83 % дає завищений mAP?',
-          a: 'Сусідні або дубльовані {{tile}} потрапляють і в train, і в valid/test — модель «бачила» майже те саме, метрика завищується ({{data-leakage}}).',
+          q: 'Що показує Sobel?',
+          a: 'Локальну похідну яскравості: силу й напрям {{edge}}. Горизонтальний і вертикальний Sobel разом дають величину градієнта.',
         },
         {
-          q: 'Що таке IoU і який поріг у mAP@0.5?',
-          a: 'Відношення площі перетину до площі об’єднання двох рамок; поріг 0,5.',
+          q: 'Чому Canny дає чистіші краї, ніж сирий Sobel?',
+          a: 'Він додає розмиття, non-max suppression і подвійний поріг, тому лишає тонкі впевнені межі.',
         },
         {
-          q: 'Формула precision і recall?',
-          a: '{{precision}} = TP/(TP+FP), {{recall}} = TP/(TP+FN).',
+          q: 'Що робить opening?',
+          a: 'Erosion, потім dilation: прибирає дрібний шум і дрібні білі плями, зберігаючи більші об’єкти.',
         },
         {
-          q: 'Що показує mAP@[.5:.95] такого, чого не показує mAP@0.5?',
-          a: 'Суворість до точності локалізації: він карає за неточні рамки, а не лише за «є/нема».',
+          q: 'Як з контуру отримати bbox?',
+          a: '`cv2.boundingRect(contour)` повертає `x, y, w, h` — прямокутник навколо контуру.',
         },
         {
-          q: 'Як зміниться precision і recall, якщо підняти поріг confidence?',
-          a: '{{precision}} зросте (менше хибних), {{recall}} впаде (більше пропусків).',
+          q: 'Чому класичний пайплайн не замінює детектор?',
+          a: 'Він чутливий до освітлення, тіней і текстур; на складних сценах дає багато false positive. Нейромережа вчиться на прикладах і узагальнює краще.',
         },
       ],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '09',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'Lin et al. *Microsoft COCO*, 2014 — [arXiv:1405.0312](https://arxiv.org/abs/1405.0312), § evaluation.',
-        'COCO detection eval — [cocodataset.org/#detection-eval](https://cocodataset.org/#detection-eval).',
-        'Ultralytics Val mode — [docs.ultralytics.com](https://docs.ultralytics.com/modes/val/).',
-        'Wilson E. B. *Probable Inference...* (довірчі інтервали), 1927 — для CI повноти.',
+        'OpenCV — Canny, morphology, contours: [docs.opencv.org](https://docs.opencv.org/).',
+        'Beetroot Academy, Computer Vision, заняття 2 «Краї, морфологія, контури».',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '10',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/02-validation/`: `data.yaml` з {{grouped-split}}, лог `val`, {{pr-curve}}, таблиця `conf | P | R | F1`, список категорій помилок. Це готовий блок «метрики й аналіз помилок» для розділу 2.',
+      text: '`work/02-contours/`: скрипт-лічильник плям, overlay із {{bbox}}, таблиця `tile | count | FP-нотатка` для crater/background.',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Отримати чесні `mAP`, `precision/recall/F1` за {{grouped-split}} і розкласти помилки за типами.',
+      text: 'Зібрати класичний пайплайн підрахунку плям: {{grayscale}} → {{gaussian-blur}} → {{canny}} → {{morphology}} → {{contour}} → {{bbox}}.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        'Навчена модель (ваша `/15` або локальна з занять 1/3).',
-        'Розмічені {{tile}} з відомими полями/датами (див. `manifest.csv`).',
+        '`opencv-python`, `numpy`, `matplotlib`.',
+        '5–10 {{tile}} з вирвами й 5 фонових плиток (кущі, тіні, дахи).',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Сформуйте grouped split',
-    },
-    {
-      type: 'p',
-      text: 'Тест = окремі поля або окрема дата, яких немає в train. Ніколи не діліть випадково {{tile}} з перекриттям.',
-    },
-    {
-      type: 'h3',
-      text: '2. Запишіть `data.yaml`',
-    },
-    {
-      type: 'p',
-      text: 'Пропишіть шляхи train/val/test. Перевірте, що жодне поле не зустрічається у двох наборах.',
-    },
-    {
-      type: 'h3',
-      text: '3. Проганяйте валідацію',
+      text: '1. Підготуйте зображення',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `from ultralytics import YOLO
-m = YOLO("runs/detect/train/weights/best.pt")
-r = m.val(data="data.yaml", imgsz=640, conf=0.001, iou=0.6)
-print("mAP50", r.box.map50, "mAP", r.box.map, "P", r.box.mp, "R", r.box.mr)`,
+      code: `import cv2, numpy as np
+gray = cv2.imread("tile.png", cv2.IMREAD_GRAYSCALE)
+gray = cv2.GaussianBlur(gray, (5,5), 0)
+print(gray.shape, gray.dtype)`,
     },
     {
       type: 'h3',
-      text: '4. Побудуйте таблицю порогів',
+      text: '2. Знайдіть краї',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `for c in [0.25, 0.35, 0.45, 0.60]:
-    rr = m.val(data="data.yaml", conf=c)
-    print(c, rr.box.mp, rr.box.mr,
-          2*rr.box.mp*rr.box.mr/(rr.box.mp+rr.box.mr+1e-9))`,
+      code: `edges = cv2.Canny(gray, 60, 150)
+cv2.imwrite("edges.png", edges)`,
     },
     {
       type: 'h3',
-      text: '5. Розкладіть помилки',
+      text: '3. Почистіть морфологією',
     },
     {
-      type: 'p',
-      text: 'Вивантажте FP і FN та розсортуйте: тінь/кущ, дрібне, межа тайла, інше. Особливо важливі {{data-leakage}}-незалежні категорії — саме вони підуть у план покращення.',
+      type: 'code',
+      lang: 'python',
+      code: `k = np.ones((3,3), np.uint8)
+clean = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, k, iterations=2)
+clean = cv2.morphologyEx(clean, cv2.MORPH_OPEN, k, iterations=1)`,
     },
     {
       type: 'h3',
-      text: '6. Відкрийте PR-криву',
+      text: '4. Знайдіть контури й рамки',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `contours, _ = cv2.findContours(clean, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+vis = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+count = 0
+for c in contours:
+    area = cv2.contourArea(c)
+    if area < 20:
+        continue
+    x, y, w, h = cv2.boundingRect(c)
+    if w < 3 or h < 3:
+        continue
+    count += 1
+    cv2.rectangle(vis, (x,y), (x+w,y+h), (0,255,0), 1)
+print("count", count)
+cv2.imwrite("overlay.png", vis)`,
+    },
+    {
+      type: 'h3',
+      text: '5. Порахуйте на crater і background',
     },
     {
       type: 'p',
-      text: '{{pr-curve}} лежить у теці запуску `runs/.../`. За нею обґрунтуйте робочий поріг `conf` (у вас — 0,45) через P/R.',
+      text: 'Порівняйте `count` для кількох плиток. На фоні тіні й кущі дадуть хибні плями — це ваш перший {{tp-fp-fn|FP}}-аналіз. Запишіть, які текстури найчастіше обманюють пайплайн.',
+    },
+    {
+      type: 'h3',
+      text: '6. Зробіть висновок',
+    },
+    {
+      type: 'p',
+      text: 'Порівняйте класичний пайплайн із ручним підрахунком. Скільки вирв він знаходить? Скільки хибних на фоні? Це baseline, з яким потім порівняєте YOLO.',
     },
     {
       type: 'h2',
-      id: 'task',
-      num: '04',
-      text: 'Завдання',
-    },
-    {
-      type: 'p',
-      text: 'Побудуйте таблицю `conf | P | R | F1` для 0,25 / 0,35 / 0,45 / 0,60 і зробіть висновок, який поріг оптимальний і чому.',
+      id: 'checklist',
+      text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'Split grouped (по полях/датах), без перекриття між train і test.',
-        'Отримано `mAP@0.5` і `mAP@[.5:.95]`.',
-        'Таблиця `conf | P | R | F1`.',
-        'Список категорій помилок із прикладами.',
-        'Обрано робочий поріг `conf` з обґрунтуванням.',
+        'Canny запущено на кількох плитках.',
+        'Морфологічне очищення застосовано.',
+        'Контури й bbox намальовані.',
+        'Підрахунок зроблено для crater і background.',
+        'Зафіксовано типи хибних спрацювань.',
+        'Є висновок про обмеження класичного CV.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/02-validation/`: `data.yaml`, лог валідації, {{pr-curve}}, таблиця порогів, перелік помилок, висновок.',
+      text: '`work/02-contours/`: скрипт, overlay, таблиця підрахунків і короткий висновок, чому це лише baseline.',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Пояснюєте, чому старий випадковий split завищував метрику.',
-        'Можете захистити вибір порогу `conf` через P/R/F1.',
+        'Пояснюєте різницю між {{sobel}} і {{canny}}.',
+        'Розумієте, коли {{erosion}} корисна, а коли шкодить.',
+        'Можете з контуру отримати {{bbox}} і площу.',
+        'Бачите, чому класичний пайплайн поступається детектору на складних текстурах.',
       ],
     },
   ],

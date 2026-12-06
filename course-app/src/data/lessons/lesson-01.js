@@ -1,294 +1,337 @@
 export default {
   number: '01',
-  slug: 'pytorch-training-loop',
-  title: 'Тренувальний цикл PyTorch',
-  subtitle: 'Як насправді вчиться модель: forward → loss → backward → step',
+  slug: 'images-filtering',
+  title: 'Зображення та фільтрація: що бачить комп’ютер',
+  subtitle: 'Від пікселя до згортки: як знімок стає числами, а числа — фільтрами',
   eyebrow: 'Заняття 01',
-  time: '45 хв теорії · 90 хв практики',
-  source: 'personal-course/01-pytorch-training-loop',
-  tags: ['PyTorch', 'CNN', 'autograd'],
+  time: '50 хв теорії · 90 хв практики',
+  source: 'Beetroot Academy, заняття 1 · personal-course/01',
+  tags: ['NumPy', 'OpenCV', 'filters'],
   result:
-    'Ви розумієте forward → loss → backward → step і можете навчити просту CNN на своїх плитках самостійно.',
+    'Ноутбук із ручною згорткою, фільтрами й порогуванням на ваших плитках + порівняння розтягу контрасту p2–p98 vs p10–p90.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
-      text: 'Мета й зв’язок із дисертацією',
+      text: 'Навіщо це заняття',
     },
     {
       type: 'p',
-      text: 'Ви донавчали модель у hosted-Roboflow: натиснули «Train», отримали версію `/15`. Це працює, але ви не бачите, що всередині, не можете змінити {{loss}}, {{learning-rate}} чи зробити QAT.',
+      text: 'До нейромереж і YOLO комп’ютер бачить зображення як масив чисел. Якщо не розуміти цей рівень, важко пояснити, чому розтяг контрасту, {{resize}} або {{tiling}} так впливають на повноту.',
     },
     {
       type: 'p',
-      text: 'Заняття дає власний цикл навчання, щоб перейти на відтворюване локальне тренування й керувати кожним кроком.',
+      text: 'Ваша задача — вирви на надвисокороздільних знімках. Почнемо з однієї {{tile}}: пікселі, канали, гістограма, фільтри й порогування. Це фундамент, на якому потім стоятиме CNN і детектор.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'Ви розумієте {{forward-pass}} → {{loss}} → {{backward}} → {{step}} і можете навчити просту {{cnn}} на своїх плитках самостійно.',
+      text: 'Ноутбук із ручною {{convolution}}, фільтрами й {{thresholding}} на ваших плитках + висновок, який {{contrast-stretch}} краще показує вирви.',
     },
     {
       type: 'h2',
-      id: 'tensors',
-      num: '02',
-      text: 'Тензори й автоградієнт',
+      id: 'array',
+      text: 'Зображення — це масив',
     },
     {
       type: 'p',
-      text: 'Модель — це функція з параметрами. PyTorch зберігає, як обчислювався вихід, і вміє автоматично рахувати похідні ({{autograd}}). {{backward}} заповнює `.grad` кожного параметра.',
+      text: 'Кольорове зображення має форму `H×W×C`: висота, ширина й кількість {{channel}}. Для звичайного фото `C=3` (RGB), для {{grayscale}} — `C=1`. Кожен {{pixel}} — число.',
     },
     {
-      type: 'h2',
-      id: 'loop',
-      num: '03',
-      text: 'Цикл навчання — п’ять кроків',
-    },
-    {
-      type: 'p',
-      text: 'Кожен крок має одну роботу. Пропустиш один — навчання ламається.',
-    },
-    {
-      type: 'ol',
+      type: 'ul',
       items: [
-        '**Forward** — прогнати {{batch}} через модель і отримати передбачення.',
-        '**Loss** — порівняти передбачення з істиною через {{cross-entropy}} (або складніший лосс детекції).',
-        '**`optimizer.zero_grad()`** — обнулити старі {{gradient}}.',
-        '**`loss.backward()`** — порахувати нові градієнти.',
-        '**`optimizer.step()`** — зсунути параметри на {{learning-rate}} у напрямку, протилежному градієнту.',
+        '**{{dtype}}** найчастіше `uint8`: цілі від 0 до 255. Моделі очікують `float32`, нормалізований до 0–1 або −1–1.',
+        '**{{color-space}}**: RGB, BGR (типово в OpenCV), HSV, grayscale. Перед подачею в модель важливо знати, який простір використовує pretrained-мережа.',
+        '**{{resize}}** змінює `H` і `W`. Для дрібних вирв це критично: зменшення кадру збільшує метри на піксель і «вбиває» пляму.',
       ],
     },
     {
       type: 'callout',
       tone: 'note',
-      title: 'Детекція ≠ класифікація',
-      text: 'Для YOLO лосс складніший: класифікація + регресія рамок + {{objectness}}. Ultralytics ховає його за `model.train()`, але принцип той самий.',
+      title: 'BGR ≠ RGB',
+      text: '`cv2.imread` читає у BGR, а Matplotlib показує RGB. Якщо забути конвертацію, трава стане синьою. Для навчання це не косметика: канали переплутаються.',
     },
     {
       type: 'h2',
-      id: 'plain',
-      num: '04',
-      text: 'На пальцях',
+      id: 'histogram',
+      text: 'Гістограма й контраст',
+    },
+    {
+      type: 'p',
+      text: '{{histogram}} показує, скільки пікселів мають кожне значення яскравості. Якщо гістограма зсунута в темний діапазон, вирва й фон майже не відрізняються.',
+    },
+    {
+      type: 'p',
+      text: '{{contrast-stretch}} розтягує діапазон. У вашій дисертації це p2–p98 для мозаїки Esri і p10–p90 для ортофотопланів. Різниця не косметична: вона змінює те, що бачить модель.',
     },
     {
       type: 'callout',
       tone: 'idea',
-      title: 'Учень і зошит',
-      text: '**Forward** — учень дав відповідь. **Loss** — вчитель перевірив і сказав, наскільки далеко від істини. **Backward** — учень зрозумів, у який бік помилився. **Step** — учень трохи поправив свій спосіб думати. **Epoch** — учень пройшов усі задачі зошита один раз. Повторюючи, він вчиться — саме це робить `optimizer.step()` тисячі разів.',
+      title: 'На пальцях',
+      text: 'Уявіть фото в темній кімнаті: очі бачать лише сірі плями. Ви беріть «криві яскравості» й розтягуєте їх на весь екран — з’являються деталі. Це і є {{contrast-stretch}}. Але якщо розтягнути шум, він теж стане видимим.',
     },
     {
       type: 'h2',
-      id: 'modes',
-      num: '05',
-      text: 'Режими, пристрій і збереження',
+      id: 'convolution',
+      text: 'Згортка вручну',
+    },
+    {
+      type: 'p',
+      text: '{{convolution}} — це ковзання маленького {{kernel}} по зображенню. У кожній позиції беремо сусідні пікселі, множимо на ваги ядра й додаємо. Результат — нове зображення, де підсилено те, на що реагує ядро.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `import numpy as np
+
+def conv2d(img, kernel):
+    h, w = img.shape
+    kh, kw = kernel.shape
+    out = np.zeros((h - kh + 1, w - kw + 1), dtype=np.float32)
+    for y in range(out.shape[0]):
+        for x in range(out.shape[1]):
+            patch = img[y:y+kh, x:x+kw]
+            out[y, x] = (patch * kernel).sum()
+    return out
+
+blur = np.array([[1,1,1],[1,1,1],[1,1,1]], dtype=np.float32) / 9
+edges = np.array([[-1,-1,-1],[-1,8,-1],[-1,-1,-1]], dtype=np.float32)`,
+    },
+    {
+      type: 'callout',
+      tone: 'note',
+      title: 'Саме це робить CNN',
+      text: 'Згортковий шар у PyTorch — та сама операція, тільки ядро не задане вручну, а **вчиться** з даних. Тому розуміння ручної {{convolution}} робить `nn.Conv2d` прозорим.',
+    },
+    {
+      type: 'h2',
+      id: 'filters',
+      text: 'Фільтри',
     },
     {
       type: 'ul',
       items: [
-        '`model.train()` / `model.eval()` — вмикає/вимикає Dropout і BatchNorm-поведінку. Для валідації — лише `eval()`.',
-        '`device = "cuda" if torch.cuda.is_available() else "cpu"`; модель і дані — на одному {{device}}.',
-        '`with torch.no_grad():` — для валідації та {{inference}} (швидше, менше пам’яті).',
-        '`torch.save(model.state_dict(), "w.pt")` — зберегти {{state-dict}}; `load_state_dict` — відновити.',
+        '**{{blur}}** — усереднення сусідів; прибирає дрібний шум, але розмиває межі.',
+        '**{{gaussian-blur}}** — зважене усереднення: центральний піксель важливіший. М’якше й природніше.',
+        '**{{sharpen}}** — підсилює різницю з сусідами; підкреслює контури, але підсилює й шум.',
       ],
     },
     {
       type: 'h2',
+      id: 'threshold',
+      text: 'Порогування',
+    },
+    {
+      type: 'p',
+      text: '{{thresholding}} перетворює сірі пікселі на маску: `True`, якщо яскравість вище порогу, інакше `False`. Варіанти: простий binary, адаптивний (поріг локальний) і {{otsu}} (поріг підбирається автоматично за гістограмою).',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `import cv2
+
+gray = cv2.imread("tile.png", cv2.IMREAD_GRAYSCALE)
+blur = cv2.GaussianBlur(gray, (5,5), 0)
+_, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+adaptive = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                cv2.THRESH_BINARY, 31, 5)`,
+    },
+    {
+      type: 'callout',
+      tone: 'warn',
+      title: 'Поріг — це ще не детектор',
+      text: 'На яскравій плитці поріг знайде світлі плями, але тіні кущів і дахи теж стануть «вирвами». Тому далі будуть краї, контури, а потім нейромережа, яка вчиться на прикладах.',
+    },
+    {
+      type: 'h2',
       id: 'quiz',
-      num: '06',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
       items: [
         {
-          q: 'Навіщо `optimizer.zero_grad()` на кожному кроці?',
-          a: 'Інакше {{gradient}} **накопичуються** з попередніх кроків, і крок {{optimizer}} стає неправильним.',
+          q: 'Що означає форма `H×W×C`?',
+          a: 'Висота, ширина й кількість {{channel}}. Для кольорового RGB `C=3`, для {{grayscale}} `C=1`.',
         },
         {
-          q: 'Чим `model.eval()` відрізняється від `model.train()`?',
-          a: '`train()` вмикає Dropout і тренувальну статистику BatchNorm; `eval()` їх вимикає й використовує накопичену статистику — це потрібно для коректної валідації.',
+          q: 'Чому `cv2.imread` і Matplotlib можуть показати різні кольори?',
+          a: 'OpenCV читає BGR, Matplotlib очікує RGB. Потрібна конвертація `cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`.',
         },
         {
-          q: 'Що робить `loss.backward()`?',
-          a: 'Обчислює {{gradient}} лосса за параметрами (backprop) і записує їх у `.grad`.',
+          q: 'Що робить згортка?',
+          a: 'Ковзає {{kernel}} по зображенню й обчислює зважену суму сусідів. У CNN ваги ядра вчаться.',
         },
         {
-          q: 'Чому дані й модель мають бути на одному device?',
-          a: 'Тензори різних {{device}} не можна складати чи множити — буде помилка; усі обчислення мають бути в одній пам’яті.',
+          q: 'Навіщо розтягувати контраст p2–p98?',
+          a: 'Щоб прибрати екстремальні викиди й розтягнути робочий діапазон яскравості. Для мозаїки Esri це допомагає побачити вирви, які інакше губляться.',
         },
         {
-          q: 'Що станеться, якщо забути `opt.step()`?',
-          a: 'Параметри не оновляться — модель не вчитиметься, хоч {{gradient}} й пораховані.',
+          q: 'Чим Otsu відрізняється від звичайного порогу?',
+          a: 'Otsu автоматично обирає поріг за гістограмою, максимізуючи різницю між двома класами яскравості.',
         },
       ],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '07',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'PyTorch Tutorials — [pytorch.org/tutorials](https://pytorch.org/tutorials/)',
-        'PyTorch autograd — [документація](https://pytorch.org/docs/stable/autograd.html)',
-        'Ultralytics Train mode — [docs.ultralytics.com](https://docs.ultralytics.com/modes/train/)',
+        'OpenCV documentation — [docs.opencv.org](https://docs.opencv.org/).',
+        'NumPy documentation — [numpy.org/doc](https://numpy.org/doc/).',
+        'Beetroot Academy, Computer Vision, заняття 1 «Зображення та фільтрація».',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '08',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: 'Тека `work/01-training-loop/`: скрипт навчання, крива loss, збережені ваги й короткий висновок «як {{learning-rate}} вплинув на криву».',
+      text: '`work/01-images/`: ноутбук із ручною {{convolution}}, фільтрами й порогуванням, монтаж «до/після» для 3–5 плиток і висновок, який {{contrast-stretch}} краще показує вирви.',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Своїми руками написати цикл навчання {{cnn}} і побачити, як `loss → backward → step` змінює ваги.',
+      text: 'Побачити знімок як числа: прочитати плитку, побудувати гістограму, зробити {{contrast-stretch}}, ручну {{convolution}}, фільтри й {{thresholding}}.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        'Python + `torch`, `torchvision`, `matplotlib`, `pillow`.',
-        '200–300 {{tile}} у `data/tiles/crater/` і `data/tiles/background/` (з ваших кропів вирв і фону).',
+        'Google Colab або локальний Python: `numpy`, `opencv-python`, `matplotlib`.',
+        '3–5 {{tile}} з вирвами й 3–5 фонових плиток (щоб порівняти поведінку фільтрів).',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Підготуйте дані',
-    },
-    {
-      type: 'code',
-      lang: 'powershell',
-      code: 'New-Item -ItemType Directory -Force data\\tiles\\crater, data\\tiles\\background | Out-Null',
-    },
-    {
-      type: 'h3',
-      text: '2. Створіть `train.py` (мінімальний цикл)',
+      text: '1. Прочитайте зображення як масив',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `import torch, torch.nn as nn
-from torch.utils.data import DataLoader
-from torchvision import datasets, transforms
+      code: `import cv2, numpy as np
+import matplotlib.pyplot as plt
 
-tf = transforms.Compose([
-    transforms.Resize((128,128)),
-    transforms.ToTensor(),
-    transforms.Normalize([0.5]*3, [0.5]*3),
-])
-ds = datasets.ImageFolder("data/tiles", transform=tf)
-tr, va = torch.utils.data.random_split(ds, [int(.8*len(ds)), len(ds)-int(.8*len(ds))])
-tr_dl = DataLoader(tr, batch_size=32, shuffle=True)
-va_dl = DataLoader(va, batch_size=32)
-
-device = "cuda" if torch.cuda.is_available() else "cpu"
-model = nn.Sequential(
-    nn.Conv2d(3,16,3,padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Conv2d(16,32,3,padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(), nn.Linear(32*32*32,2)).to(device)
-opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-lossf = nn.CrossEntropyLoss()
-
-for epoch in range(10):
-    model.train()
-    for x,y in tr_dl:
-        x,y = x.to(device), y.to(device)
-        opt.zero_grad(); loss = lossf(model(x),y); loss.backward(); opt.step()
-    model.eval(); correct=0
-    with torch.no_grad():
-        for x,y in va_dl:
-            x,y = x.to(device), y.to(device)
-            correct += (model(x).argmax(1)==y).sum().item()
-    print(epoch, "val_acc", correct/len(va))
-torch.save(model.state_dict(), "model.pt")`,
+bgr = cv2.imread("tile.png")
+rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+print(bgr.shape, bgr.dtype, rgb.shape, gray.shape)`,
     },
     {
       type: 'h3',
-      text: '3. Запустіть і перевірте',
+      text: '2. Гістограма й розтяг контрасту',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `def stretch(gray, p1, p2):
+    lo, hi = np.percentile(gray, [p1, p2])
+    return np.clip((gray - lo) * 255 / (hi - lo + 1e-9), 0, 255).astype(np.uint8)
+
+p2_98 = stretch(gray, 2, 98)
+p10_90 = stretch(gray, 10, 90)
+
+plt.hist(gray.ravel(), bins=64); plt.title("histogram"); plt.show()`,
+    },
+    {
+      type: 'h3',
+      text: '3. Ручна згортка',
     },
     {
       type: 'p',
-      text: 'Переконайтеся, що {{loss}} падає, а `val_acc` росте. Валідація має йти під `model.eval()` і `torch.no_grad()`.',
+      text: 'Реалізуйте `conv2d` з теорії й застосуйте до `gray` (попередньо `astype(np.float32)`). Перевірте на маленькій матриці 5×5, щоб побачити результат очима.',
     },
     {
       type: 'h3',
-      text: '4. Поекспериментуйте',
+      text: '4. Фільтри OpenCV',
     },
     {
-      type: 'ul',
-      items: [
-        'Змініть `lr` на `1e-1` і `1e-4` — порівняйте криві {{loss}}.',
-        'Додайте збереження історії loss/acc у `history.csv`.',
-        'Збережіть і завантажте {{state-dict}} — переконайтеся, що передбачення збігаються.',
-      ],
+      type: 'code',
+      lang: 'python',
+      code: `smooth = cv2.GaussianBlur(gray, (5,5), 0)
+sharpen = cv2.filter2D(gray, -1, np.array([[0,-1,0],[-1,5,-1],[0,-1,0]]))
+canny = cv2.Canny(smooth, 80, 160)
+
+plt.figure(figsize=(12,4))
+for i, (img, title) in enumerate([(gray,"gray"),(smooth,"gaussian"),(sharpen,"sharpen"),(canny,"canny")]):
+    plt.subplot(1,4,i+1); plt.imshow(img, cmap="gray"); plt.title(title); plt.axis("off")
+plt.show()`,
+    },
+    {
+      type: 'h3',
+      text: '5. Порогування й частка яскравих пікселів',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `_, otsu = cv2.threshold(smooth, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+bright_fraction = (otsu > 0).mean()
+print("bright fraction", round(float(bright_fraction), 3))`,
+    },
+    {
+      type: 'p',
+      text: 'Порахуйте `bright_fraction` для плиток з вирвами й для фону. Це перша числова ознака, але ще не детектор: тіні й дахи можуть дати таку саму частку.',
     },
     {
       type: 'h2',
       id: 'checklist',
-      num: '04',
       text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'Дані розкладені по двох класах.',
-        'Цикл навчання працює, `val_acc` > 0.7.',
-        'Є валідація під `model.eval()` + `torch.no_grad()`.',
-        'Ваги збережено й успішно завантажено.',
-        'Порівняно 3 значення `lr`.',
+        'Зображення прочитано, форма й dtype виведені.',
+        'Побудовано гістограму.',
+        'Порівняно p2–p98 і p10–p90 на плитці.',
+        'Ручна згортка реалізована й перевірена.',
+        'Застосовано blur, Gaussian, sharpen, Canny.',
+        'Пораховано частку яскравих пікселів для crater і background.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/01-training-loop/`: `train.py`, `history.csv`, графік loss/acc, короткий висновок «як {{learning-rate}} вплинув на криву».',
+      text: '`work/01-images/`: ноутбук, монтаж «до/після», таблиця `tile | bright_fraction` для crater/background і 3–4 речення про те, який {{contrast-stretch}} і {{thresholding}} краще працюють на ваших знімках.',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Розумієте, навіщо кожен із п’яти кроків циклу.',
-        'Можете пояснити, чому без `zero_grad()` навчання ламається.',
+        'Пояснюєте, що таке {{pixel}}, {{channel}} і {{dtype}}.',
+        'Можете вручну описати {{convolution}} й навіщо потрібен {{kernel}}.',
+        'Розумієте, чому {{contrast-stretch}} впливає на видимість вирв.',
+        'Знаєте, чому поріг сам по собі ще не є детектором.',
       ],
     },
   ],

@@ -1,274 +1,236 @@
+import arch from './archive/detector-benchmark.js'
+import small from './archive/sahi.js'
+
+const archQuiz = arch.theory.find((block) => block.type === 'quiz')
+const smallQuiz = small.theory.find((block) => block.type === 'quiz')
+const mushroomIdea = arch.theory[16]
+const magnifierIdea = small.theory[14]
+
 export default {
   number: '06',
-  slug: 'segmentation-sam',
-  title: 'Сегментація: YOLO26-seg, SAM і точніша площа',
-  subtitle: 'Маска замість bbox × 0,51 — чесніша площа й обсяг',
+  slug: 'detector-architectures-sahi',
+  title: 'Архітектури детекторів і дрібні об’єкти: YOLO, DETR, SAHI',
+  subtitle: 'Backbone → neck → head, NMS/DETR і тайлінг проти 3,74 м',
   eyebrow: 'Заняття 06',
-  time: '45 хв теорії · 90 хв практики',
-  source: 'personal-course/06-segmentation-sam',
-  tags: ['segmentation', 'SAM', 'masks'],
+  time: '60 хв теорії · 120 хв практики',
+  source: 'Beetroot Academy, заняття 6 · personal-course/04–05',
+  tags: ['DETR', 'SAHI', 'benchmark'],
   result:
-    'Маска зони бомбтурбації для тестових ділянок + порівняння обсягу «bbox-конус» vs «маска».',
+    'Порівняння YOLOv11, YOLO26-n, RT-DETR і SAHI/тайлінгу за mAP × latency і recall на ваших плитках.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
       text: 'Мета й зв’язок із дисертацією',
     },
     {
       type: 'p',
-      text: 'Зараз площу зони бомбтурбації ви отримуєте з рамки: `діаметр = bbox × 0,51`. Це наближення. {{segmentation}} дає {{mask}} плями напряму, тобто точнішу площу й обсяг, і дозволяє порівняти два методи як перевірку похибки.',
+      text: 'У тезах ви пишете «YOLOv11 та експериментальні ітерації YOLO26». Щоб це було доказово, потрібна таблиця `mAP × latency × розмір` на **ваших** даних і залізі, а не цифри з чужих статей.',
+    },
+    {
+      type: 'p',
+      text: 'Ваші вирви — {{small-objects}}: найменша 3,74 м, повнота 65–82 %. Тому друга половина заняття — {{tiling}} і {{sahi}} як спосіб не втрачати дрібні плями.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: '{{mask}} зони бомбтурбації для тестових ділянок + порівняння обсягу «bbox-конус» vs «{{mask}}».',
+      text: 'Таблиця {{benchmark}} для YOLOv11, YOLO26-n, {{rt-detr|RT-DETR}} + порівняння {{sahi|SAHI}}, ручного {{tiling}} і `imgsz=1280` за {{recall}} і {{latency}}.',
     },
-    {
-      type: 'h2',
-      id: 'types',
-      num: '02',
-      text: 'Семантична vs інстанційна',
-    },
-    {
-      type: 'ul',
-      items: [
-        '**{{semantic-segmentation}}** — кожен піксель має клас (усі вирви — один клас).',
-        '**{{instance-segmentation}}** — кожен об’єкт окремо (вирва №1, №2, …). Це дає `YOLO26-seg`.',
-      ],
-    },
-    {
-      type: 'h2',
-      id: 'mask',
-      num: '03',
-      text: 'Маска як булевий масив',
-    },
-    {
-      type: 'p',
-      text: '{{mask}} — `H×W` масив `True/False`. Площа = `mask.sum() × (м/пкс)²`, тобто через {{gsd}}. Накладання й перетин масок — це булеві операції (`&`, `|`).',
-    },
-    {
-      type: 'h2',
-      id: 'sam',
-      num: '04',
-      text: 'SAM (Segment Anything)',
-    },
-    {
-      type: 'p',
-      text: '{{sam|SAM}} — {{foundation-model}}: за {{prompt}} (точка, рамка, маска) повертає точну {{mask}} об’єкта, zero-shot. Не дає класу — лише межу. Тому гібрид: **YOLO локалізує → SAM уточнює маску**.',
-    },
-    {
-      type: 'h2',
-      id: 'choice',
-      num: '05',
-      text: 'Вибір методу',
-    },
-    {
-      type: 'ul',
-      items: [
-        '`YOLO26-seg` — швидко, класи + маски, придатне для продакшн-пайплайну.',
-        '`SAM` — дуже точні межі, але важкий і повільний; добре для уточнення та розмітки.',
-        '`YOLO → SAM` — компроміс: швидкість детекції + точність {{mask}}.',
-      ],
-    },
+    ...arch.theory.slice(4, 15),
+    ...small.theory.slice(4, 13),
     {
       type: 'h2',
       id: 'plain',
-      num: '06',
       text: 'На пальцях',
     },
-    {
-      type: 'callout',
-      tone: 'idea',
-      title: 'Прямокутник vs олівець',
-      text: 'Рамка — це коли ви обвели пляму **прямокутником** і кажете «десь тут». {{mask}} — коли обвели **олівцем по контуру**. Для площі й об’єму контур дає набагато чесніше число, особливо якщо пляма нерівна. SAM — дуже акуратний олівець, якому треба підказати, *де* обводити (рамка від YOLO).',
-    },
+    mushroomIdea,
+    magnifierIdea,
     {
       type: 'h2',
       id: 'quiz',
-      num: '07',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
-      items: [
-        {
-          q: 'Чим інстанційна сегментація відрізняється від семантичної?',
-          a: '{{semantic-segmentation}} мітить класи пікселів, {{instance-segmentation}} розрізняє окремі об’єкти.',
-        },
-        {
-          q: 'Як з булевої маски отримати площу в м²?',
-          a: '`mask.sum()` (кількість пікселів) × квадрат просторової роздільності ({{gsd}}²).',
-        },
-        {
-          q: 'Що SAM потребує на вході й чого він не дає?',
-          a: '{{prompt}} (точка/рамка/маска); не дає семантичного класу — лише межу.',
-        },
-        {
-          q: 'Чому гібрид `YOLO → SAM` практичний?',
-          a: 'YOLO швидко знаходить об’єкти, SAM точно обводить — разом швидко й точно.',
-        },
-        {
-          q: 'Чому маска точніша за `bbox × 0,51` для обсягу?',
-          a: '{{mask}} враховує реальний контур, а {{bbox}} — прямокутник із фіксованим коефіцієнтом; нерівні або витягнуті плями дають похибку.',
-        },
-      ],
+      items: [...archQuiz.items.slice(0, 3), ...smallQuiz.items.slice(0, 3)],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '08',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'Kirillov et al. *Segment Anything*, 2023 — [arXiv:2304.02643](https://arxiv.org/abs/2304.02643).',
-        'Segment Anything repo — [github.com/facebookresearch/segment-anything](https://github.com/facebookresearch/segment-anything).',
-        'Ultralytics Segment — [docs.ultralytics.com](https://docs.ultralytics.com/tasks/segment/).',
+        'Redmon et al. *YOLO*, 2016 — [arXiv:1506.02640](https://arxiv.org/abs/1506.02640).',
+        'Carion et al. *DETR*, 2020 — [arXiv:2005.12872](https://arxiv.org/abs/2005.12872).',
+        'Zhao et al. *RT-DETR*, 2023 — [arXiv:2304.08069](https://arxiv.org/abs/2304.08069).',
+        'Akyon et al. *SAHI*, 2022 — [arXiv:2202.06934](https://arxiv.org/abs/2202.06934).',
+        'Ultralytics Models — [docs.ultralytics.com](https://docs.ultralytics.com/models/).',
+        'SAHI repo — [github.com/obss/sahi](https://github.com/obss/sahi).',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '09',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/06-segmentation/`: маски на тестових ділянках, таблиця «площа {{bbox}} vs {{mask}}», перерахований обсяг, висновок про похибку методу.',
+      text: '`work/06-architectures/`: скрипт замірів, таблиця `модель × mAP × latency`, графік {{pareto-front}}, конфіг {{sahi}} і висновок «що брати в продакшн».',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Отримати {{mask}} зони бомбтурбації й порівняти площу/обсяг із `bbox × 0,51`.',
+      text: 'Порівняти архітектури й стратегії для дрібних вирв в одних умовах: `mAP × latency` плюс {{recall}} і ціна тайлінгу.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        '`ultralytics` (+ `sam_b.pt` для {{sam|SAM}}).',
-        '20–30 {{tile}}, розмічені **масками** (усю світлу пляму, не лише ядро).',
+        '`ultralytics`, `sahi`, `matplotlib`.',
+        'Той самий `data.yaml` ({{grouped-split}}) і те саме залізо для всіх моделей.',
+        '`VHR_28.07.2025_полігон.tif` для SAHI-прогону.',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Розмітьте маски',
-    },
-    {
-      type: 'p',
-      text: 'У Roboflow/CVAT намалюйте {{polygon}} або instance-маски — усю світлу пляму, не лише ядро.',
-    },
-    {
-      type: 'h3',
-      text: '2. Варіант A — YOLO26-seg',
+      text: '1. Валідація моделей',
     },
     {
       type: 'code',
       lang: 'python',
       code: `from ultralytics import YOLO
-m = YOLO("yolo26n-seg.pt")
-m.train(data="data-seg.yaml", epochs=100, imgsz=640)
-r = m("tile.jpg")
-masks = r[0].masks.data`,
+for w in ["yolo11n.pt", "yolo26n.pt"]:
+    m = YOLO(w)
+    r = m.val(data="data.yaml", imgsz=640, conf=0.001)
+    print(w, r.box.map50, r.box.map, r.speed)`,
+    },
+    {
+      type: 'p',
+      text: 'Додайте {{rt-detr|RT-DETR}} на тому самому `data.yaml`. Для YOLOv8/YOLO26/RT-DETR дивіться `model.info()` — параметри й розмір теж частина бенчмарку.',
     },
     {
       type: 'h3',
-      text: '3. Варіант B — YOLO → SAM',
+      text: '2. Latency з warmup',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `from ultralytics import YOLO, SAM
-yolo = YOLO("runs/craters/local-ft/weights/best.pt")
-sam = SAM("sam_b.pt")
-boxes = yolo("tile.jpg")[0].boxes.xyxy
-out = sam("tile.jpg", bboxes=boxes.tolist())`,
+      code: `import time, numpy as np
+def latency(model, img, n=50):
+    for _ in range(5):
+        model(img)
+    t = []
+    for _ in range(n):
+        s = time.perf_counter(); model(img)
+        t.append((time.perf_counter() - s) * 1000)
+    return float(np.median(t))`,
     },
     {
       type: 'h3',
-      text: '4. Площа з маски',
+      text: '3. Заповніть таблицю',
     },
     {
-      type: 'p',
-      text: '`area_m2 = mask.sum() * gsd**2`, де `gsd` — метри на піксель ({{gsd}}).',
-    },
-    {
-      type: 'h3',
-      text: '5. Площа з рамки',
-    },
-    {
-      type: 'p',
-      text: '`bbox_area * 0.51**2` — як у вашому поточному пайплайні.',
+      type: 'table',
+      head: ['Модель', 'mAP@0.5', 'mAP@.5:.95', 'latency CPU', 'latency GPU', 'params', 'size'],
+      rows: [
+        ['YOLOv11', '', '', '', '', '', ''],
+        ['YOLO26-n', '', '', '', '', '', ''],
+        ['RT-DETR', '', '', '', '', '', ''],
+      ],
     },
     {
       type: 'h3',
-      text: '6. Порахуйте обсяг',
+      text: '4. SAHI на полігоні',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+det = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="runs/craters/local-ft/weights/best.pt",
+    confidence_threshold=0.45, device="cuda:0")
+res = get_sliced_prediction(
+    "VHR_28.07.2025_полігон.tif", det,
+    slice_height=640, slice_width=640,
+    overlap_height_ratio=0.15, overlap_width_ratio=0.15)
+print(len(res.object_prediction_list))`,
+    },
+    {
+      type: 'h3',
+      text: '5. Порівняйте три стратегії',
     },
     {
       type: 'p',
-      text: 'Порахуйте обсяг для обох методів і порівняйте з `1 046 м³`. Різниця у відсотках — це і є похибка наближення `bbox × 0,51`.',
+      text: 'На тих самих вікнах порахуйте {{recall}} і хибні для: вашого {{tiling}}, {{sahi|SAHI}} і `imgsz=1280` без тайлінгу. Заповніть таблицю `метод | recall | FP | час на полігон`.',
+    },
+    {
+      type: 'h3',
+      text: '6. Побудуйте Парето',
+    },
+    {
+      type: 'p',
+      text: 'На графіку `mAP vs latency` позначте моделі; на графіку `recall vs час` — стратегії тайлінгу. Верхня ліва межа — {{pareto-front}}.',
     },
     {
       type: 'h2',
       id: 'checklist',
-      num: '04',
       text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'Маски розмічені (20–30 плиток).',
-        'Модель сегментації або гібрид працює.',
-        'Площа з маски порахована в м².',
-        'Порівняння «bbox vs маска» для тих самих об’єктів.',
-        'Перерахований обсяг і різниця у %.',
-        'Висновок про похибку методу.',
+        'Усі моделі на одній валідації, imgsz і залізі.',
+        'Є warmup і медіана latency.',
+        'Заповнено таблицю mAP × latency.',
+        'SAHI запущено на полігоні.',
+        'Пораховано recall/FP для трьох стратегій.',
+        'Побудовано графік Парето.',
+        'Є висновок для дисертації.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/06-segmentation/`: маски, таблиця «площа {{bbox}} vs {{mask}}», перерахунок обсягу, висновок.',
+      text: '`work/06-architectures/`: скрипт, таблиця, графік, конфіг SAHI, порівняння тайлінгу й висновок «що брати в продакшн».',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Розумієте, чому {{mask}} точніша за прямокутник.',
-        'Можете пояснити роль {{gsd}} у перерахунку площі.',
+        'Пояснюєте, що роблять {{backbone}}, {{neck}} і {{head}}.',
+        'Розрізняєте {{nms}} і {{nms-free}}.',
+        'Розумієте ціну {{tiling}} і коли достатньо більшого `imgsz`.',
+        'Можете обґрунтувати вибір моделі числами, а не відчуттям.',
       ],
     },
   ],

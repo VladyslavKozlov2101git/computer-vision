@@ -1,7 +1,10 @@
 # CV Atlas
 
-Vue 3 + Vite reader for the personal computer-vision course. All nine lessons are live;
-the glossary (103 terms) is shared by every lesson through inline term links.
+Vue 3 + Vite reader for a 12-lesson computer-vision course built on the Beetroot Academy
+program («від пікселів до детектора») and adapted to the crater-detection dissertation:
+images → filters → edges → CNN → ResNet18 → YOLO → architectures → data → fine-tuning →
+segmentation/tracking → production → capstone. The glossary (156 terms) is shared by every
+lesson through inline term links.
 
 ## Run
 
@@ -30,8 +33,9 @@ src/
 │       ├── lesson-01.js     # theory + practice blocks
 │       ├── lesson-02.js
 │       ├── ...
-│       ├── lesson-09.js
-│       └── index.js         # lesson registry + 01–09 roadmap
+│       ├── lesson-12.js
+│       ├── archive/         # reused advanced content, composed into lessons
+│       └── index.js         # lesson registry + 01–12 roadmap
 ├── components/              # TermLink, RichText, CodeBlock, Quiz, Checklist, drawer
 ├── views/                   # Home, Lesson, Glossary
 └── style.css                # design tokens + layout

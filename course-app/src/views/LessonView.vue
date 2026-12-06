@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ContentBlock from '../components/ContentBlock.vue'
 import { getLesson, lessons } from '../data/lessons'
-import { glossary } from '../data/glossary'
+import { glossary, glossaryById } from '../data/glossary'
 import { useUi } from '../composables/useUi'
 
 const route = useRoute()
@@ -15,9 +15,18 @@ const activeSection = ref('')
 const lesson = computed(() => getLesson(route.params.slug))
 const blocks = computed(() => (lesson.value ? lesson.value[activeTab.value] : []))
 const outline = computed(() => blocks.value.filter((block) => block.type === 'h2'))
-const keyTerms = computed(() =>
-  lesson.value ? glossary.filter((entry) => entry.lessons.includes(Number(lesson.value.number))) : [],
-)
+const keyTerms = computed(() => {
+  if (!lesson.value) return []
+  const content = JSON.stringify({
+    theory: lesson.value.theory,
+    practice: lesson.value.practice,
+  })
+  const seen = new Set()
+  for (const match of content.matchAll(/\{\{\s*([a-z0-9-]+)/g)) {
+    seen.add(match[1])
+  }
+  return [...seen].map((id) => glossaryById[id]).filter(Boolean)
+})
 const lessonIndex = computed(() =>
   lesson.value ? lessons.findIndex((item) => item.slug === lesson.value.slug) : -1,
 )

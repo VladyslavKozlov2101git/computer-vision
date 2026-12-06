@@ -1,280 +1,357 @@
 export default {
   number: '07',
-  slug: 'drift-active-learning',
-  title: 'Доменний зсув, моніторинг і активне навчання',
-  subtitle: 'Мозаїка ↔ ортофото, сезони й тіні — керований цикл покращення',
+  slug: 'data-labeling',
+  title: 'Дані для CV: збір, розмітка й формати',
+  subtitle: 'Data-centric AI, Roboflow vs CVAT, YOLO/COCO/VOC і grouped split без витоку',
   eyebrow: 'Заняття 07',
-  time: '45 хв теорії · 90 хв практики',
-  source: 'personal-course/07-drift-active-learning',
-  tags: ['drift', 'active learning', 'flywheel'],
+  time: '50 хв теорії · 100 хв практики',
+  source: 'Beetroot Academy, заняття 7 · personal-course/02',
+  tags: ['Roboflow', 'CVAT', 'formats'],
   result:
-    'Описаний data flywheel (цикл покращення) + версіонування датасетів і моделей.',
+    'Власний розмічений датасет у YOLO-форматі + grouped split і manifest, готові до тренування.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
       text: 'Мета й зв’язок із дисертацією',
     },
     {
       type: 'p',
-      text: 'Ваш головний біль — не архітектура, а **дані**: мозаїка Esri ↔ ортофото, сезони, тіні кущів як хибні вирви, недобір дрібних плям. Це класичні {{domain-gap|domain shift}} і {{data-drift}}.',
+      text: 'У вашій роботі головний біль — не архітектура, а **дані**: 606 зображень за статтею, 46 плиток донавчання, 15 позитивів, 15 часових негативів і 16 поверхневих негативів.',
     },
     {
       type: 'p',
-      text: 'Заняття дає **процес**, як це ловити й лікувати циклічно, а не разово.',
+      text: 'Це і є {{data-centric}}: якість даних і розмітки часто важить більше за вибір моделі. Заняття систематизує збір, {{annotation}}, формати й чесний split.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'Описаний {{data-flywheel}} + {{versioning}} датасетів і моделей.',
+      text: 'Власний {{dataset}} у {{yolo-format}} + {{grouped-split}} за полями/датами + {{manifest}} і короткий звіт про {{imbalance}} та шум.',
     },
     {
       type: 'h2',
-      id: 'drifts',
-      num: '02',
-      text: 'Data drift vs concept drift vs domain shift',
+      id: 'data-centric',
+      text: 'Data-centric AI',
+    },
+    {
+      type: 'p',
+      text: 'Data-centric AI означає: спершу дивимось на дані, а не на модель. Якщо в {{dataset}} багато шуму, однакових плиток або перекосу класів, найкраща архітектура не врятує.',
     },
     {
       type: 'ul',
       items: [
-        '**{{data-drift}}** — змінився розподіл входів (інший сенсор, сезон, освітлення).',
-        '**{{concept-drift}}** — змінився зв’язок «вхід → мітка» (напр. новий тип боєприпасу або вирви).',
-        '**{{domain-gap|domain shift}}** — train і prod із різних «світів» (ортофото vs мозаїка) — ваш випадок.',
+        '**{{annotation}}** — рамки, класи, маски й правила, за якими їх ставлять.',
+        '**{{imbalance}}** — фону зазвичай набагато більше, ніж вирв. Це впливає на {{precision}} і {{recall}}.',
+        '**Шум** — неправильні або суперечливі мітки. Лікування: перехресна перевірка й чіткі правила.',
       ],
     },
     {
       type: 'h2',
-      id: 'monitoring',
-      num: '03',
-      text: 'Моніторинг',
+      id: 'tools',
+      text: 'Roboflow vs CVAT',
     },
     {
       type: 'p',
-      text: '{{monitoring}} стежить за розподілом {{confidence}}, частотою спрацювань на «негативних» ділянках, часткою низько-впевнених кадрів, дрейфом метрик на новій даті. Різке зростання low-confidence → сигнал донавчити.',
+      text: '{{roboflow}} — хмарний інструмент: розмітка, аугментація, версії й експорт у багатьох форматах. {{cvat}} — відкритий, часто локальний, добре працює з відео й полігонами.',
+    },
+    {
+      type: 'table',
+      head: ['Критерій', 'Roboflow', 'CVAT'],
+      rows: [
+        ['Старт', 'швидко, у браузері', 'потрібен сервер або хмара'],
+        ['Формати', 'YOLO, COCO, VOC, TFRecord', 'YOLO, COCO, VOC, masks'],
+        ['Відео/трекінг', 'обмежено', 'сильна сторона'],
+        ['Ваш кейс', 'основна розмітка плиток', 'полігони, маски, перевірка'],
+      ],
     },
     {
       type: 'h2',
-      id: 'active',
-      num: '04',
-      text: 'Активне навчання',
+      id: 'formats',
+      text: 'Формати датасетів',
     },
     {
-      type: 'p',
-      text: 'Замість розмічати все підряд — {{active-learning}} вибирає **найінформативніші** кадри: найнижчий {{confidence}}, найбільша невпевненість, нові текстури. Це дешевше й швидше піднімає якість.',
+      type: 'ul',
+      items: [
+        '**{{yolo-format}}** — `images/` + `labels/`, один `.txt` на зображення: `class cx cy w h` у частках 0–1.',
+        '**{{coco-format}}** — один JSON із `images`, `annotations`, `categories`; зручний для аналізу й конвертацій.',
+        '**{{pascal-voc}}** — XML на кожне зображення з `xmin/ymin/xmax/ymax`.',
+      ],
+    },
+    {
+      type: 'callout',
+      tone: 'note',
+      title: 'Не змішуйте координати',
+      text: 'YOLO зберігає центр і розміри у **частках** від ширини/висоти, COCO — абсолютні пікселі `xmin/ymin/width/height`. Помилка тут дає рамки в неправильному місці.',
     },
     {
       type: 'h2',
-      id: 'flywheel',
-      num: '05',
-      text: 'Data flywheel',
+      id: 'leakage',
+      text: 'Витік даних і grouped split',
     },
     {
       type: 'p',
-      text: '{{data-flywheel}} — це цикл: продукт → нові дані → відбір складних → розмітка → донавчання → краща модель → більше даних. Кожен оберт підвищує стійкість.',
+      text: 'Якщо плитки перекриваються на 83 % або це той самий клаптик у різні дати, випадковий split закидає «близнюків» у train і test. Це {{data-leakage}}, і {{map}} стає оптимістичним.',
+    },
+    {
+      type: 'p',
+      text: 'Лікування — {{grouped-split}} за полем, датою або географічним блоком. Усі плитки одного поля потрапляють лише в train або лише в test.',
     },
     {
       type: 'h2',
-      id: 'versioning',
-      num: '06',
-      text: 'Версіонування',
+      id: 'manifest',
+      text: 'Manifest і версіонування',
     },
     {
       type: 'p',
-      text: '{{versioning}} фіксує версію датасету (manifest, {{grouped-split}}), версію моделі (`/9`, `/15`, …), препроцесинг і пороги. Без цього результат не відтворити й не захистити.',
+      text: '{{manifest}} — таблиця з `file`, `field`, `date`, `split`, `source`, `label`. Вона робить {{versioning}} датасету відтворюваним: видно, які плитки куди потрапили й чому.',
+    },
+    {
+      type: 'h2',
+      id: 'quality',
+      text: 'Якість розмітки',
+    },
+    {
+      type: 'p',
+      text: 'Правила мають бути письмовими: що вважаємо вирвою, чи включаємо тіні, як поводимось із частково видимими плямами. Перехресна анотація 20 % плиток показує узгодженість.',
     },
     {
       type: 'h2',
       id: 'plain',
-      num: '07',
       text: 'На пальцях',
     },
     {
       type: 'callout',
       tone: 'idea',
-      title: 'Літо, зима й колесо',
-      text: 'Модель, яка вчилася на **літніх** фото, взимку бачить сніг і губиться — це {{domain-gap|domain shift}}. {{active-learning}} — це коли ви не фотографуєте все поле, а показуєте моделі саме ті кадри, де вона **найбільше сумнівається**. {{data-flywheel}} — це колесо: що більше складних кадрів вона розбирає, то краще працює, і то легше знайти наступні складні.',
+      title: 'Підручник для учня',
+      text: 'Модель — це учень, а {{dataset}} — підручник. Якщо в підручнику половина відповідей неправильна або всі задачі однакові, учень вивчить неправильне. {{data-centric}} — це перевірити підручник **до** іспиту.',
     },
     {
       type: 'h2',
       id: 'quiz',
-      num: '08',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
       items: [
         {
-          q: 'Чим `data drift` відрізняється від `concept drift`?',
-          a: '{{data-drift}} — змінився розподіл входів; {{concept-drift}} — змінився зв’язок входу й мітки.',
+          q: 'Чому data-centric важливий для вирв?',
+          a: 'Даних мало й вони дисбалансовані; шум і {{data-leakage}} можуть завищити метрики сильніше, ніж впливає вибір моделі.',
         },
         {
-          q: 'Що таке domain shift у вашому випадку?',
-          a: 'Навчання на ортофотопланах, а {{inference}} на мозаїці Esri або іншому сезоні — різні «світи» зображень.',
+          q: 'Чим YOLO-формат відрізняється від COCO?',
+          a: '{{yolo-format}} — окремі `.txt` із нормалізованими `cx cy w h`; {{coco-format}} — один JSON з абсолютними координатами й категоріями.',
         },
         {
-          q: 'Чому активне навчання економить розмітку?',
-          a: 'Розмічаємо не все, а найінформативніші (найменш певні) кадри — менше роботи за більший приріст.',
+          q: 'Що таке grouped split?',
+          a: 'Поділ за полем/датою/блоком, щоб плитки одного джерела не потрапили одночасно в train і test.',
         },
         {
-          q: 'Які сигнали моніторингу вказують на потребу донавчання?',
-          a: 'Зростання частки low-confidence, хибних на негативах, падіння метрик на новій даті.',
+          q: 'Навіщо manifest?',
+          a: 'Щоб зафіксувати походження, split і версію кожної плитки й відтворити експеримент.',
         },
         {
-          q: 'Навіщо версіонувати датасет і модель разом?',
-          a: 'Щоб результат був відтворюваним і захищеним: модель без версії даних не можна перевірити чи повторити.',
+          q: 'Як перевірити якість розмітки?',
+          a: 'Письмові правила, перехресна анотація частини плиток і аналіз суперечливих випадків.',
         },
       ],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '09',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'Rabanser et al. *Failing Loudly*, 2019 — [arXiv:1810.11953](https://arxiv.org/abs/1810.11953).',
-        'Settles B. *Active Learning Literature Survey*, 2009.',
-        'Quiñonero-Candela et al. *Dataset Shift in Machine Learning*, MIT Press, 2008.',
-        'Sculley et al. *Hidden Technical Debt in ML Systems*, NeurIPS 2015.',
+        'Roboflow Docs — [docs.roboflow.com](https://docs.roboflow.com/).',
+        'CVAT — [cvat.ai](https://www.cvat.ai/).',
+        'Ultralytics Dataset formats — [docs.ultralytics.com](https://docs.ultralytics.com/datasets/).',
+        'Beetroot Academy, заняття 7 «Дані для CV: збір і розмітка».',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '10',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/07-drift/`: гістограма {{confidence}}, черга на розмітку (50 кропів), версійна таблиця, план наступного оберту {{data-flywheel}}.',
+      text: '`work/07-data/`: {{dataset}} у {{yolo-format}}, `manifest.csv` із {{grouped-split}}, експорт у {{coco-format}} і короткий звіт про {{imbalance}}, шум і правила розмітки.',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Перетворити «хибні на текстури / недобір дрібних» на керований цикл покращення й {{versioning}}.',
+      text: 'Зібрати або перевірити невеликий {{dataset}}, розмітити його за правилами, експортувати у два формати й зробити {{grouped-split}} без {{data-leakage}}.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        'Повний прогін моделі по полігону (детекції з {{confidence}}).',
-        'Набори `craters-YES`, `craters-NO_surface`, `craters-NO_2022pair`.',
+        'Доступ до {{roboflow}} або {{cvat}}.',
+        '100–200 {{tile}} (вирви, фон, часові й поверхневі негативи).',
+        'Список полів/дат для {{grouped-split}}.',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Вивантажте детекції',
+      text: '1. Зберіть плитки',
     },
     {
       type: 'p',
-      text: 'Збережіть усі детекції з {{confidence}} у CSV або GPKG.',
+      text: 'Складіть у теку `raw/` позитиви, фонові плитки й негативи. Одразу заведіть `manifest.csv` із полем, датою, сенсором і джерелом.',
     },
     {
       type: 'h3',
-      text: '2. Побудуйте гістограму confidence',
+      text: '2. Розмітьте за правилами',
     },
     {
       type: 'p',
-      text: 'Смуги: `≥0,60`, `0,45–0,60`, `0,30–0,45`, `0,15–0,30`. Так видно, яка частка роботи припадає на невпевнені кадри.',
+      text: 'У {{roboflow}} або {{cvat}} поставте рамки на вирви. Запишіть правила: що вважаємо межею, чи включаємо тінь, як позначаємо частково видимі плями. Перевірте 20 % плиток повторно.',
     },
     {
       type: 'h3',
-      text: '3. Порахуйте FP і FN',
+      text: '3. Експорт у YOLO',
     },
     {
       type: 'p',
-      text: 'Хибні на `craters-NO_surface` і пропуски на `craters-YES` — окремо за датами й полями. Це {{tp-fp-fn|TP/FP/FN}} у розрізі умов.',
+      text: 'Експорт дає структуру `images/train`, `images/val`, `labels/train`, `labels/val` і `data.yaml`. Перевірте, що кількість `.txt` збігається з кількістю зображень.',
+    },
+    {
+      type: 'code',
+      lang: 'text',
+      code: `data/yolo/
+├── images/train/*.jpg
+├── images/val/*.jpg
+├── labels/train/*.txt
+├── labels/val/*.txt
+└── data.yaml`,
     },
     {
       type: 'h3',
-      text: '4. Сформуйте чергу на розмітку',
+      text: '4. Конвертація у COCO',
     },
     {
       type: 'p',
-      text: 'Відберіть **топ-50 найнижчо-впевнених** кропів — це {{active-learning}} у дії.',
+      text: 'Roboflow може експортувати {{coco-format}} напряму. Якщо потрібна конвертація вручну, перетворіть нормалізовані координати YOLO в абсолютні пікселі: `xmin = (cx - w/2) * W`, `ymin = (cy - h/2) * H`.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `import json
+from pathlib import Path
+
+root = Path("data/yolo")
+out = {"images": [], "annotations": [], "categories": [{"id": 0, "name": "crater"}]}
+ann_id = 0
+for split in ["train", "val"]:
+    for img in (root / "images" / split).glob("*.jpg"):
+        W, H = 640, 640
+        out["images"].append({"id": len(out["images"]), "file_name": f"{split}/{img.name}",
+                              "width": W, "height": H})
+        txt = root / "labels" / split / (img.stem + ".txt")
+        if txt.exists():
+            for line in txt.read_text().splitlines():
+                cls, cx, cy, w, h = map(float, line.split())
+                out["annotations"].append({
+                    "id": ann_id, "image_id": len(out["images"]) - 1,
+                    "category_id": int(cls),
+                    "bbox": [(cx-w/2)*W, (cy-h/2)*H, w*W, h*H],
+                    "area": w*W*h*H, "iscrowd": 0})
+                ann_id += 1
+Path("coco.json").write_text(json.dumps(out, indent=2))`,
     },
     {
       type: 'h3',
-      text: '5. Складіть версійну таблицю',
+      text: '5. Grouped split і manifest',
     },
     {
-      type: 'table',
-      head: ['Версія', 'Дата', 'Дані (n)', 'Препроцесинг', 'conf', 'mAP/повнота', 'Примітка'],
-      rows: [
-        ['/9', '—', '606', '—', '0,2', '~25 %', 'база'],
-        ['/15', '04.10.2026', '+46', '2–98', '0,45', '82 % (18/22)', 'донавчання'],
-        ['далі', '', '', '', '', '', ''],
-      ],
-    },
-    {
-      type: 'h3',
-      text: '6. Сформулюйте план',
+      type: 'code',
+      lang: 'python',
+      code: `import csv
+
+rows = list(csv.DictReader(open("manifest.csv", encoding="utf-8")))
+fields = sorted({r["field"] for r in rows})
+if len(fields) < 3:
+    raise SystemExit("Потрібно щонайменше 3 поля для grouped split")
+
+test_fields = set(fields[-1:])
+val_fields = set(fields[-2:-1])
+for r in rows:
+    r["split"] = "test" if r["field"] in test_fields else (
+        "val" if r["field"] in val_fields else "train")
+
+with open("manifest_split.csv", "w", newline="", encoding="utf-8") as f:
+    w = csv.DictWriter(f, fieldnames=rows[0].keys())
+    w.writeheader(); w.writerows(rows)
+print({s: sum(r["split"] == s for r in rows) for s in ["train","val","test"]})`,
     },
     {
       type: 'p',
-      text: 'Які сезони, сенсори й текстури додати в наступному оберті {{data-flywheel}}.',
+      text: 'Перевірте, що жодне поле не зустрічається у двох split-ах. Це і є захист від {{data-leakage}}.',
+    },
+    {
+      type: 'h3',
+      text: '6. Порахуйте дисбаланс і шум',
+    },
+    {
+      type: 'p',
+      text: 'Порахуйте кількість вирв і фонових плиток, середню площу рамки, частку порожніх `.txt`. Запишіть, які класи й текстури недопредставлені.',
     },
     {
       type: 'h2',
       id: 'checklist',
-      num: '04',
       text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'Гістограма `confidence` побудована.',
-        'Пораховано FP/FN за полями/датами.',
-        'Сформовано чергу з 50 кропів на розмітку.',
-        'Заповнено версійну таблицю.',
-        'Є план наступного оберту flywheel.',
+        '100–200 плиток зібрані й внесені в manifest.',
+        'Правила розмітки записані.',
+        'Перехресна перевірка 20 % виконана.',
+        'Експорт YOLO перевірено.',
+        'Отримано COCO-версію.',
+        'Grouped split не перетинає поля/дати.',
+        'Пораховано дисбаланс і шум.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/07-drift/`: гістограма, список 50 кропів, версійна таблиця, план.',
+      text: '`work/07-data/`: {{dataset}}, `manifest_split.csv`, `coco.json`, `data.yaml` і звіт про правила, {{imbalance}} та ризики {{data-leakage}}.',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Розрізняєте {{data-drift}}, {{concept-drift}} і {{domain-gap|domain shift}}.',
-        'Можете пояснити, чому {{active-learning}} дешевший за суцільну розмітку.',
+        'Пояснюєте різницю {{yolo-format}}, {{coco-format}} і {{pascal-voc}}.',
+        'Можете показати, чому ваш split не має {{data-leakage}}.',
+        'Розумієте, як {{imbalance}} вплине на метрики.',
       ],
     },
   ],

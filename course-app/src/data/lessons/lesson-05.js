@@ -1,303 +1,319 @@
 export default {
   number: '05',
-  slug: 'detector-benchmark',
-  title: 'Архітектури детекторів і чесний бенчмарк',
-  subtitle: 'YOLOv11, YOLO26-n, RT-DETR: mAP × latency × розмір на ваших даних',
+  slug: 'yolo-detection',
+  title: 'Детекція об’єктів з YOLO',
+  subtitle: 'Рамки, confidence, IoU і перший запуск YOLO26 на ваших плитках',
   eyebrow: 'Заняття 05',
   time: '50 хв теорії · 90 хв практики',
-  source: 'personal-course/05-detector-benchmark',
-  tags: ['DETR', 'NMS', 'benchmark'],
+  source: 'Beetroot Academy, заняття 5 · technologies/10-yolo26.md',
+  tags: ['YOLO', 'detection', 'confidence'],
   result:
-    'Таблиця порівняння YOLOv11, YOLO26-n, RT-DETR (і за бажанням YOLOv8) на ваших плитках.',
+    'Детектор YOLO26, що працює на зображеннях і відео, з візуалізацією рамок і поясненням confidence/IoU.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
       text: 'Мета й зв’язок із дисертацією',
     },
     {
       type: 'p',
-      text: 'У тезах ви пишете «YOLOv11 та експериментальні ітерації YOLO26». Щоб це було доказово, потрібна таблиця `mAP × latency × розмір` на **ваших** даних і залізі — а не цифри з чужих статей.',
+      text: 'Класифікатор із заняття 4 відповідає на питання «чи є вирва на плитці?». Але вам потрібно знати **де** вона й **скільки** їх. Це задача {{detection}}: рамка + клас + {{confidence}}.',
+    },
+    {
+      type: 'p',
+      text: 'YOLO — найпоширеніший одностадійний детектор. У вашій роботі це YOLOv11 і YOLO26-n; тут ми розберемо базові поняття й запустимо готову модель до власного fine-tuning.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'Таблиця порівняння YOLOv11, YOLO26-n, RT-DETR (і, за бажанням, YOLOv8) на ваших {{tile}}.',
+      text: 'YOLO26 працює на зображеннях і відео: ви бачите {{bbox}}, {{confidence}} і розумієте, як {{iou}} перетворює передбачення на метрику.',
     },
     {
       type: 'h2',
-      id: 'anatomy',
-      num: '02',
-      text: 'Будова детектора',
-    },
-    {
-      type: 'ul',
-      items: [
-        '**{{backbone}}** — витягує ознаки (CSPDarknet у YOLO).',
-        '**{{neck}}** — зливає ознаки різних масштабів (FPN/PAN).',
-        '**{{head}}** — передбачає класи й рамки.',
-      ],
-    },
-    {
-      type: 'h2',
-      id: 'stages',
-      num: '03',
-      text: 'Одностадійні vs двостадійні',
+      id: 'detection',
+      text: 'Що таке детекція',
     },
     {
       type: 'p',
-      text: 'YOLO — {{one-stage}} (одразу рамки й класи, швидко). Faster R-CNN — {{two-stage}} (спершу регіони-кандидати). YOLO виграє за швидкістю.',
-    },
-    {
-      type: 'h2',
-      id: 'nms',
-      num: '04',
-      text: 'Anchor-free і NMS',
+      text: '{{detection}} передбачає для кожного об’єкта {{bbox}} (x, y, w, h), клас і {{confidence}}. На відміну від {{classification}}, це не одне число на плитку, а список об’єктів.',
     },
     {
       type: 'ul',
       items: [
-        '**{{anchor-free}}** — передбачення без наперед заданих якорів (простіше).',
-        '**{{nms}}** (non-max suppression) — прибирає дублі рамок; додає постпроцес і {{latency}}.',
-        '**{{nms-free}}** — частина нових моделей ({{detr}}, {{rt-detr}}, YOLO26 за заявою) усуває NMS.',
+        '**{{bbox}}** — прямокутник навколо об’єкта.',
+        '**{{confidence}}** — наскільки модель впевнена, що тут є об’єкт.',
+        '**{{iou}}** — наскільки передбачена рамка збігається з істинною.',
+        '**{{nms}}** — прибирає дублі рамок навколо одного об’єкта.',
       ],
     },
     {
       type: 'h2',
-      id: 'detr',
-      num: '05',
-      text: 'DETR і RT-DETR',
-    },
-    {
-      type: 'ul',
-      items: [
-        '**{{detr}}** — трансформер, детекція як set prediction, Hungarian matching, без якорів і NMS; але повільна збіжність.',
-        '**{{rt-detr}}** — реального часу: ефективний енкодер + IoU-aware, конкурент YOLO за `mAP × latency`.',
-      ],
-    },
-    {
-      type: 'h2',
-      id: 'method',
-      num: '06',
-      text: 'Методологія бенчмарку',
+      id: 'grid',
+      text: 'Сітка й anchor-free',
     },
     {
       type: 'p',
-      text: 'Фіксуйте: одна валідація, однаковий `imgsz`, batch, розмір входу, {{warmup}}, усереднення {{latency}}, те саме залізо. Порівнюйте `mAP@0.5`, `mAP@[.5:.95]`, {{latency}} (мс/кадр), {{throughput}} (FPS), розмір ваг, {{params}}.',
+      text: 'Ранні YOLO ділили зображення на {{grid}} й передбачали об’єкт у кожній комірці. Сучасні моделі частіше {{anchor-free}}: передбачають центр і розміри рамки напряму, без набору наперед заданих якорів.',
     },
     {
       type: 'callout',
       tone: 'note',
-      title: 'Latency ≠ throughput',
-      text: '{{latency}} — затримка одного запиту; {{throughput}} — скільки за секунду. Для БпЛА критична {{latency}}, для пакетної обробки — {{throughput}}.',
+      title: 'Один прохід',
+      text: 'YOLO робить передбачення за один forward pass, тому швидкий. Двостадійні детектори спершу пропонують регіони, потім їх класифікують — точніше, але повільніше.',
+    },
+    {
+      type: 'h2',
+      id: 'confidence',
+      text: 'Confidence та IoU',
+    },
+    {
+      type: 'p',
+      text: 'Поріг {{confidence}} вирішує, які детекції лишити. Високий поріг прибирає хибні, але може пропустити слабкі вирви; низький — навпаки. Тому в занятті 8 ми будемо будувати таблицю `conf | P | R | F1`.',
+    },
+    {
+      type: 'p',
+      text: '{{iou}} використовується і для {{nms}}, і для оцінки якості рамки. `IoU ≥ 0,5` — типовий поріг «рамка правильна».',
+    },
+    {
+      type: 'h2',
+      id: 'sizes',
+      text: 'YOLO26 і розміри n / s / m',
+    },
+    {
+      type: 'p',
+      text: '{{yolo}} має сімейство розмірів: nano, small, medium. Більша модель зазвичай точніша, але повільніша й важча. Для БпЛА критичні {{latency}} і розмір, тому nano — природний старт.',
+    },
+    {
+      type: 'ul',
+      items: [
+        '`yolo26n.pt` — найшвидша, для edge й швидких експериментів.',
+        '`yolo26s.pt` — компроміс.',
+        '`yolo26m.pt` — точніша, але дорожча.',
+        '`imgsz=640` — типовий розмір входу; більший допомагає дрібним об’єктам, але сповільнює.',
+      ],
+    },
+    {
+      type: 'h2',
+      id: 'yolo-world',
+      text: 'YOLO-World і open-vocabulary',
+    },
+    {
+      type: 'p',
+      text: '{{yolo-world}} — {{open-vocabulary}} детектор: ви задаєте текстовий запит, і модель шукає об’єкти без донавчання. Для нових класів це швидкий спосіб перевірити гіпотезу, але якість на вузькому домені поступається fine-tuning.',
+    },
+    {
+      type: 'h2',
+      id: 'video',
+      text: 'Детекція на відео',
+    },
+    {
+      type: 'p',
+      text: '{{video-inference}} — це той самий predict на кожному кадрі. Для підрахунку об’єктів на відео потрібен {{tracking}}, який зіставляє рамки між кадрами; про це в занятті 9.',
     },
     {
       type: 'h2',
       id: 'plain',
-      num: '07',
       text: 'На пальцях',
     },
     {
       type: 'callout',
       tone: 'idea',
-      title: 'Три бригади грибників',
-      text: 'Одна бригада (YOLO) біжить швидко й хапає все схоже. Друга (RT-DETR) йде уважніше, але теж швидко. Третя (DETR) дуже уважна, але повільна. Порівнювати чесно можна лише в **одному лісі, з однаковим кошиком і секундоміром**. Інакше «більше грибів» нічого не означає.',
+      title: 'Класифікатор vs детектор',
+      text: 'Класифікатор — це охоронець, який каже «на фото є вирва». Детектор — це картограф, який обводить кожну вирву рамкою й каже, де вона. {{confidence}} — наскільки картограф упевнений, а {{iou}} — наскільки його рамка збігається з реальною.',
     },
     {
       type: 'h2',
       id: 'quiz',
-      num: '08',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
       items: [
         {
-          q: 'Що робить neck у детекторі?',
-          a: 'Зливає ознаки різних масштабів (FPN/PAN), щоб ловити і великі, і дрібні об’єкти.',
+          q: 'Чим детекція відрізняється від класифікації?',
+          a: '{{classification}} дає клас на все зображення, {{detection}} — список {{bbox}} з класами й {{confidence}}.',
         },
         {
-          q: 'Чим anchor-free відрізняється від anchor-based?',
-          a: '{{anchor-free}} передбачає об’єкт без наперед заданих «якорів» різних розмірів і пропорцій.',
+          q: 'Що таке IoU?',
+          a: 'Площа перетину двох рамок, поділена на площу об’єднання. Використовується для {{nms}} і метрик.',
         },
         {
-          q: 'Що таке NMS і чому NMS-free — перевага?',
-          a: '{{nms}} прибирає дублі рамок за {{iou}}; {{nms-free}} усуває цей постпроцес → простіше й стабільніше за {{latency}}.',
+          q: 'Як поріг confidence впливає на precision і recall?',
+          a: 'Вищий поріг → менше хибних ({{precision}} росте), але більше пропусків ({{recall}} падає).',
         },
         {
-          q: 'Чим latency відрізняється від throughput?',
-          a: '{{latency}} — час на один кадр; {{throughput}} — кадрів за секунду.',
+          q: 'Навіщо існують розміри n / s / m?',
+          a: 'Компроміс між {{latency}}, розміром і точністю: nano для edge, medium для точності.',
         },
         {
-          q: 'Чому не можна порівнювати mAP із різних статей напряму?',
-          a: 'Різні дані, роздільності, залізо, версії метрик — цифри несумісні; потрібен власний {{benchmark}}.',
+          q: 'Коли YOLO-World корисний?',
+          a: 'Коли треба швидко перевірити новий клас текстовим запитом без розмітки й {{fine-tuning}}; для продакшену на вузькому домені краще донавчити YOLO.',
         },
       ],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '09',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'Redmon et al. *YOLO*, 2016 — [arXiv:1506.02640](https://arxiv.org/abs/1506.02640).',
-        'Carion et al. *DETR*, 2020 — [arXiv:2005.12872](https://arxiv.org/abs/2005.12872).',
-        'Zhao et al. *RT-DETR*, 2023 — [arXiv:2304.08069](https://arxiv.org/abs/2304.08069).',
-        'Ultralytics Models — [docs.ultralytics.com](https://docs.ultralytics.com/models/).',
-        'RT-DETR repo — [github.com/lyuwenyu/RT-DETR](https://github.com/lyuwenyu/RT-DETR).',
+        'Ultralytics YOLO26 — [docs.ultralytics.com](https://docs.ultralytics.com/models/yolo26/).',
+        'Ultralytics Predict — [docs.ultralytics.com](https://docs.ultralytics.com/modes/predict/).',
+        'YOLO-World — [docs.ultralytics.com](https://docs.ultralytics.com/models/yolo-world/).',
+        'Beetroot Academy, заняття 5 «Детекція об’єктів з YOLO».',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '10',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/05-benchmark/`: скрипт замірів, таблиця моделей, графік `mAP vs latency` ({{pareto-front}}), висновок для розділу 2/3.',
+      text: '`work/05-yolo/`: скрипт predict для зображення й відео, кілька overlay з {{bbox}}, порівняння n/s/m за кількістю детекцій і часом, спроба {{yolo-world|YOLO-World}} на запиті «crater».',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Побудувати власну таблицю `mAP × latency` для 3–4 моделей і графік «{{pareto-front}}».',
+      text: 'Запустити готовий {{yolo|YOLO}} на ваших знімках, побачити {{bbox}} й {{confidence}}, порівняти розміри моделей і спробувати текстовий запит.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        '`ultralytics`, `matplotlib`.',
-        'Той самий `data.yaml` ({{grouped-split}}) і те саме залізо для всіх моделей.',
+        '`pip install ultralytics`.',
+        '2–3 {{tile}} з вирвами, 1–2 фонові й коротке відео (або послідовність кадрів).',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Валідація моделей',
+      text: '1. Predict на одній плитці',
     },
     {
       type: 'code',
       lang: 'python',
       code: `from ultralytics import YOLO
-for w in ["yolo11n.pt","yolo26n.pt"]:
-    m = YOLO(w)
-    r = m.val(data="data.yaml", imgsz=640, conf=0.001)
-    print(w, r.box.map50, r.box.map, r.speed, r.model.info())`,
+m = YOLO("yolo26n.pt")
+r = m("tile.png", conf=0.25)
+print(r[0].boxes.xyxy, r[0].boxes.conf)
+r[0].save("overlay.jpg")`,
     },
     {
       type: 'h3',
-      text: '2. Додайте RT-DETR',
-    },
-    {
-      type: 'p',
-      text: 'Візьміть {{rt-detr}} checkpoint Ultralytics або офіційного репо й валідуйте на тому самому `data.yaml`.',
-    },
-    {
-      type: 'h3',
-      text: '3. Hardware-бенчмарк із розігрівом',
+      text: '2. Порівняйте n / s / m',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `import time, numpy as np
-def latency(model, img, n=50):
-    for _ in range(5): model(img)          # warmup
-    t=[]
-    for _ in range(n):
-        s=time.perf_counter(); model(img); t.append((time.perf_counter()-s)*1000)
-    return float(np.median(t))`,
-    },
-    {
-      type: 'h3',
-      text: '4. Заміряйте окремо на CPU і GPU',
+      code: `for w in ["yolo26n.pt", "yolo26s.pt", "yolo26m.pt"]:
+    m = YOLO(w)
+    r = m("tile.png", conf=0.25)
+    print(w, "objects", len(r[0].boxes), "speed", r[0].speed)`,
     },
     {
       type: 'p',
-      text: 'Не змішуйте цифри: {{latency}} на CPU і GPU — різні сценарії деплою.',
+      text: 'Запишіть кількість детекцій і `speed` (preprocess/inference/postprocess, мс). Це перший {{latency}} без бенчмарку; детальніше — у занятті 6.',
     },
     {
       type: 'h3',
-      text: '5. Заповніть таблицю',
+      text: '3. Детекція на відео',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `m = YOLO("yolo26n.pt")
+m.predict(source="clip.mp4", save=True, conf=0.25)`,
+    },
+    {
+      type: 'h3',
+      text: '4. YOLO-World за текстовим запитом',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `m = YOLO("yolov8s-worldv2.pt")
+m.set_classes(["crater", "bomb crater"])
+r = m("tile.png", conf=0.15)
+r[0].save("world.jpg")`,
+    },
+    {
+      type: 'p',
+      text: 'Порівняйте, наскільки текстовий запит «crater» ловить ваші вирви. Це {{open-vocabulary}} без жодної розмітки, але не замінює {{fine-tuning}} на вашому домені.',
+    },
+    {
+      type: 'h3',
+      text: '5. Порахуйте вручну',
+    },
+    {
+      type: 'p',
+      text: 'Візьміть 3–5 вікон по 170×170 м, вручну порахуйте вирви й порівняйте з кількістю детекцій. Це перша оцінка {{recall}} і {{precision}} до повної валідації.',
     },
     {
       type: 'table',
-      head: ['Модель', 'mAP@0.5', 'mAP@.5:.95', 'latency CPU', 'latency GPU', 'FPS', 'params', 'size'],
+      head: ['Модель', 'Детекцій', 'Вручну', 'Recall', 'Час, мс'],
       rows: [
-        ['YOLOv11', '', '', '', '', '', '', ''],
-        ['YOLO26-n', '', '', '', '', '', '', ''],
-        ['RT-DETR', '', '', '', '', '', '', ''],
+        ['yolo26n', '', '', '', ''],
+        ['yolo26s', '', '', '', ''],
+        ['yolo26m', '', '', '', ''],
+        ['YOLO-World', '', '', '', ''],
       ],
-    },
-    {
-      type: 'h3',
-      text: '6. Побудуйте графік',
-    },
-    {
-      type: 'p',
-      text: '`mAP vs latency`, кожна точка — модель. Верхня ліва межа — {{pareto-front}}: що вигідно брати для дисертації.',
     },
     {
       type: 'h2',
       id: 'checklist',
-      num: '04',
       text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'Усі моделі на одній валідації, `imgsz`, залізі.',
-        'Є warmup і медіана latency.',
-        'Пораховано FPS.',
+        'Predict на плитці працює, overlay збережено.',
+        'Порівняно n/s/m за детекціями й часом.',
+        'Запущено predict на відео.',
+        'Спробувано YOLO-World із текстовим запитом.',
+        'Пораховано вручну на 3–5 вікнах.',
         'Заповнено таблицю.',
-        'Побудовано графік Парето.',
-        'Є висновок для дисертації.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/05-benchmark/`: скрипт замірів, таблиця, графік, висновок «яка модель і чому».',
+      text: '`work/05-yolo/`: скрипт, overlay-зображення й відео, таблиця порівняння, короткий висновок про те, чи готова модель до ваших вирв.',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Пояснюєте різницю {{latency}} vs {{throughput}}.',
-        'Не порівнюєте цифри з різних статей або заліза.',
+        'Пояснюєте {{bbox}}, {{confidence}} і {{iou}} без підказки.',
+        'Розумієте, чому поріг confidence — це компроміс, а не «що більше, то краще».',
+        'Знаєте, коли {{yolo-world}} корисний, а коли потрібен fine-tuning.',
       ],
     },
   ],

@@ -1,285 +1,220 @@
+import validation from './archive/validation-metrics.js'
+import transfer from './archive/transfer-yolo.js'
+
+const validationQuiz = validation.theory.find((block) => block.type === 'quiz')
+const transferQuiz = transfer.theory.find((block) => block.type === 'quiz')
+const shooterIdea = validation.theory[18]
+
 export default {
   number: '08',
-  slug: 'edge-onnx-quantization',
-  title: 'Edge AI: ONNX, квантизація, бенчмарк',
-  subtitle: 'Від .pt до INT8 на борту: формат × розмір × latency × mAP',
+  slug: 'yolo-finetune-validation',
+  title: 'Fine-tuning YOLO і валідація без витоку',
+  subtitle: 'Від /9 → /15 до чесних mAP, precision/recall/F1 і аналізу помилок',
   eyebrow: 'Заняття 08',
-  time: '50 хв теорії · 90 хв практики',
-  source: 'personal-course/08-edge-onnx-quantization',
-  tags: ['ONNX', 'INT8', 'edge'],
+  time: '60 хв теорії · 120 хв практики',
+  source: 'Beetroot Academy, заняття 8 · personal-course/02–03',
+  tags: ['fine-tuning', 'mAP', 'grouped split'],
   result:
-    'ONNX-модель + FP16/INT8 варіанти + таблиця «формат × розмір × latency × mAP».',
+    'Локально дотренована модель + звіт mAP/P/R/F1 за grouped split і аналіз помилок за типами.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
       text: 'Мета й зв’язок із дисертацією',
     },
     {
       type: 'p',
-      text: 'У статті «інтеграція в бортові системи БпЛА» поки **декларація**. Заняття перетворює її на виміряний результат: експорт моделі, запуск через {{onnx-runtime}}, {{quantization}}, чесний {{benchmark}} `latency × mAP`.',
+      text: 'Ваш шлях `/9 (YOLOv11) → /15 (YOLO26-n)` — це {{fine-tuning}} із previous {{checkpoint}}. Тепер треба зробити його локальним і **доказовим**: свої {{hyperparameters}}, свої криві, чесна валідація.',
+    },
+    {
+      type: 'p',
+      text: 'У `README` плиток прямо сказано: mAP у статтю не ставити, бо 15 позитивів перекриваються на 83 %, і випадковий split завищує метрику. Тут ми виправляємо це через {{grouped-split}}.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: '{{onnx|ONNX}}-модель + FP16/INT8 варіанти + таблиця «формат × розмір × latency × mAP».',
+      text: 'Локально дотренована модель + звіт `mAP@0.5`, `mAP@[.5:.95]`, `precision/recall/F1` за {{grouped-split}} і розклад помилок за типами.',
     },
     {
       type: 'h2',
-      id: 'onnx',
-      num: '02',
-      text: 'ONNX',
+      id: 'hyper',
+      text: 'Гіперпараметри fine-tuning',
     },
-    {
-      type: 'p',
-      text: '{{onnx|ONNX}} — відкритий формат графа моделі, «PDF для нейромереж». Експортуємо `.pt → ONNX`, виконуємо через {{onnx-runtime}} (провайдери: CPU, CUDA, TensorRT). Це дає портабельність і незалежність від PyTorch у продакшені.',
-    },
+    ...transfer.theory.slice(15, 17),
     {
       type: 'h2',
-      id: 'quantization',
-      num: '03',
-      text: 'Квантизація',
+      id: 'curves',
+      text: 'Криві train/val',
     },
-    {
-      type: 'ul',
-      items: [
-        '**FP32** — еталон.',
-        '**{{fp16}}** — удвічі менше пам’яті, прискорення на Tensor Cores, майже без втрат.',
-        '**{{int8}}** — у 4× менше за FP32, найбільший виграш на edge/NPU, потрібна {{calibration}}.',
-        '**{{ptq}}** — після навчання (швидко); **{{qat}}** — під час навчання (точніше).',
-      ],
-    },
-    {
-      type: 'h2',
-      id: 'metrics',
-      num: '04',
-      text: 'Latency, throughput, енергія',
-    },
-    {
-      type: 'p',
-      text: 'Для БпЛА критичні {{latency}} (затримка кадру) і енергія на {{inference}}, для пакетної обробки — {{throughput}}. Міряти **на цільовому залізі**, а не на десктопі.',
-    },
-    {
-      type: 'h2',
-      id: 'hardware',
-      num: '05',
-      text: 'Залізо',
-    },
-    {
-      type: 'ul',
-      items: [
-        '**{{jetson}}** (Nano/Orin) — GPU + CUDA/{{tensorrt}}, тягне важчі моделі.',
-        '**Raspberry Pi** — слабкий CPU, потрібні легкі моделі або {{quantization}}, часто + {{npu}} (Hailo).',
-        '**{{npu}}** — спеціалізований прискорювач, дуже ефективний на {{int8}}, але свій SDK.',
-      ],
-    },
+    ...transfer.theory.slice(13, 15),
+    ...validation.theory.slice(4, 17),
     {
       type: 'h2',
       id: 'plain',
-      num: '06',
       text: 'На пальцях',
     },
-    {
-      type: 'callout',
-      tone: 'idea',
-      title: 'RAW, JPEG і стиснення',
-      text: 'FP32 — це **RAW-фото**: максимум деталей, великий файл. {{fp16}} — якісний **JPEG**: майже те саме око, удвічі менше. {{int8}} — сильне стиснення: файл маленький і летить швидко, але дрібні деталі можуть постраждати. Для дрона, де важить кожен грам і мілісекунда, це і є головний компроміс.',
-    },
+    shooterIdea,
     {
       type: 'h2',
       id: 'quiz',
-      num: '07',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
-      items: [
-        {
-          q: 'Навіщо експортувати модель в ONNX?',
-          a: 'Портабельність: запуск без PyTorch, на різному залізі через {{onnx-runtime}} і провайдери.',
-        },
-        {
-          q: 'Чим FP16 відрізняється від INT8 за точністю й виграшем?',
-          a: '{{fp16}} майже без втрат, ×2 менше пам’яті; {{int8}} дає більший виграш і менший розмір, але потребує {{calibration}} й може втратити mAP.',
-        },
-        {
-          q: 'Що таке калібровка для INT8?',
-          a: 'Визначення діапазонів активацій на репрезентативних даних, щоб {{int8}} не «обрізав» значення.',
-        },
-        {
-          q: 'Чому latency міряють на цільовому залізі?',
-          a: 'Швидкість залежить від CPU/GPU/{{npu}}, пам’яті й провайдера; десктопні цифри не переносяться на {{edge-ai}}.',
-        },
-        {
-          q: 'Що обрати для БпЛА: latency чи throughput як головну метрику?',
-          a: '{{latency}} (затримка кадру в реальному часі) — для бортового відеопотоку.',
-        },
-      ],
+      items: [...validationQuiz.items, transferQuiz.items[0]],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '08',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'ONNX — [onnx.ai](https://onnx.ai/) · ONNX Runtime — [onnxruntime.ai/docs](https://onnxruntime.ai/docs/).',
-        'NVIDIA TensorRT — [docs.nvidia.com/deeplearning/tensorrt](https://docs.nvidia.com/deeplearning/tensorrt/).',
-        'Jacob et al. *Quantization...*, 2018 — [arXiv:1712.05877](https://arxiv.org/abs/1712.05877).',
-        'Ultralytics Export — [docs.ultralytics.com](https://docs.ultralytics.com/modes/export/).',
+        'Ultralytics Train — [docs.ultralytics.com](https://docs.ultralytics.com/modes/train/).',
+        'Ultralytics Val — [docs.ultralytics.com](https://docs.ultralytics.com/modes/val/).',
+        'Lin et al. *Microsoft COCO*, 2014 — [arXiv:1405.0312](https://arxiv.org/abs/1405.0312).',
+        'COCO detection eval — [cocodataset.org/#detection-eval](https://cocodataset.org/#detection-eval).',
+        'Beetroot Academy, заняття 8 «Fine-tuning YOLO на власних даних».',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '09',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/08-edge/`: `.onnx`, квантизований `.onnx`/`.engine`, скрипт бенчмарку, таблиця `формат×розмір×latency×mAP`, висновок для розділу «Production/БпЛА».',
+      text: '`work/08-finetune/`: скрипт, `results.csv`, криві train/val, таблиця `conf | P | R | F1`, PR-крива, список категорій помилок і висновок для розділу 2.',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Довести edge-придатність числами: {{onnx|ONNX}} + FP16/INT8 + таблиця `формат × розмір × latency × mAP`.',
+      text: 'Дотренувати YOLO26 на {{grouped-split}} і отримати чесні `mAP`, `precision/recall/F1` та розклад помилок.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        '`ultralytics`, `onnx`, `onnxruntime`.',
-        'Бажано цільове залізо ({{jetson}}/CPU) або хоча б CPU.',
+        '{{dataset}} у YOLO-форматі + `data.yaml` із grouped split.',
+        'PyTorch + {{ultralytics}}, GPU (Colab або локально).',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Експорт',
+      text: '1. Запустіть fine-tuning',
     },
     {
       type: 'code',
       lang: 'python',
       code: `from ultralytics import YOLO
-m = YOLO("runs/craters/local-ft/weights/best.pt")
-m.export(format="onnx", opset=17, dynamic=True)`,
+m = YOLO("yolo26n.pt")
+m.train(data="data.yaml", epochs=100, imgsz=640, batch=16,
+        lr0=0.001, weight_decay=0.0005,
+        degrees=15, fliplr=0.5, flipud=0.5, hsv_v=0.15, noise=0.01,
+        project="runs/craters", name="local-ft", seed=42)`,
     },
     {
       type: 'h3',
-      text: '2. Перевірка збігу виходів',
+      text: '2. Побудуйте криві',
     },
     {
       type: 'p',
-      text: 'Порівняйте вихід {{onnx|ONNX}} і PyTorch на 5 входах: максимальна різниця має бути < 1e-3.',
+      text: 'Візьміть `runs/craters/local-ft/results.csv` і побудуйте train/val {{loss}}. Шукайте розрив, а не лише фінальне число.',
     },
     {
       type: 'h3',
-      text: '3. INT8 (динамічна)',
+      text: '3. Три режими',
+    },
+    {
+      type: 'p',
+      text: 'Порівняйте: **A** — з нуля, **B** — {{freeze}} backbone (`freeze=10`), **C** — {{fine-tuning}} усього backbone. Порівняйте `val mAP` і швидкість збіжності.',
+    },
+    {
+      type: 'h3',
+      text: '4. Валідація',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `from onnxruntime.quantization import quantize_dynamic, QuantType
-quantize_dynamic("best.onnx", "best_int8.onnx", weight_type=QuantType.QInt8)`,
+      code: `m = YOLO("runs/craters/local-ft/weights/best.pt")
+r = m.val(data="data.yaml", imgsz=640, conf=0.001, iou=0.6)
+print("mAP50", r.box.map50, "mAP", r.box.map, "P", r.box.mp, "R", r.box.mr)`,
     },
     {
       type: 'h3',
-      text: '4. FP16/engine на GPU',
+      text: '5. Таблиця порогів',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `for c in [0.25, 0.35, 0.45, 0.60]:
+    rr = m.val(data="data.yaml", conf=c)
+    p, rec = rr.box.mp, rr.box.mr
+    print(c, p, rec, 2*p*rec/(p+rec+1e-9))`,
+    },
+    {
+      type: 'h3',
+      text: '6. Аналіз помилок',
     },
     {
       type: 'p',
-      text: '`m.export(format="engine", half=True)` ({{tensorrt}}) — для {{jetson}} або NVIDIA GPU.',
-    },
-    {
-      type: 'h3',
-      text: '5. Бенчмарк із warmup',
-    },
-    {
-      type: 'p',
-      text: 'Як у занятті 5: {{warmup}}, потім медіана {{latency}} на N прогонах. Окремо CPU і GPU.',
-    },
-    {
-      type: 'h3',
-      text: '6. Порахуйте mAP',
-    },
-    {
-      type: 'p',
-      text: 'Кожен варіант — на тій самій валідації. Втрата mAP — це ціна {{quantization}}.',
-    },
-    {
-      type: 'h3',
-      text: '7. Заповніть таблицю',
-    },
-    {
-      type: 'table',
-      head: ['Формат', 'Розмір', 'latency CPU', 'latency GPU', 'FPS', 'mAP@0.5', 'Втрата mAP'],
-      rows: [
-        ['FP32', '', '', '', '', '', '—'],
-        ['FP16', '', '', '', '', '', ''],
-        ['INT8', '', '', '', '', '', ''],
-      ],
+      text: 'Вивантажте FP і FN та розсортуйте: тінь/кущ, дрібне, межа тайла, інше. Відкрийте {{pr-curve}} з теки запуску й обґрунтуйте робочий поріг `conf` (у вас — 0,45).',
     },
     {
       type: 'h2',
       id: 'checklist',
-      num: '04',
       text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'ONNX експортовано.',
-        'Збіг виходів перевірено.',
-        'Отримано FP16/INT8.',
-        'Заміряно latency/throughput.',
-        'Пораховано mAP кожного варіанта.',
-        'Заповнено таблицю й обрано варіант для борту.',
+        'Fine-tuning завершився, є `best.pt`.',
+        'Побудовані криві train/val.',
+        'Виконано 3 режими A/B/C і порівняно.',
+        'Отримано mAP@0.5 і mAP@[.5:.95] на grouped split.',
+        'Заповнено таблицю `conf | P | R | F1`.',
+        'Є список категорій помилок і вибір порогу.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/08-edge/`: `.onnx`, `.onnx`/`.engine` FP16/INT8, скрипт бенчмарку, таблиця, висновок.',
+      text: '`work/08-finetune/`: скрипт, `results.csv`, криві, таблиця режимів, таблиця порогів, PR-крива, перелік помилок і висновок.',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Розумієте компроміс «розмір/швидкість/точність».',
-        'Можете пояснити, навіщо {{calibration}} для {{int8}} і чому {{latency}} міряють на edge.',
+        'Пояснюєте, чому малий lr при fine-tune.',
+        'Можете захистити вибір порогу через P/R/F1.',
+        'Розумієте, чому випадковий split завищував {{map}}.',
       ],
     },
   ],

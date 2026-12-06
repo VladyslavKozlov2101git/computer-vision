@@ -1,4 +1,11 @@
+import { basicGlossary } from './glossary-basics.js'
+
 export const categories = [
+  {
+    id: 'classic',
+    label: 'Класичний CV',
+    note: 'Пікселі, фільтри, краї, контури',
+  },
   {
     id: 'core',
     label: 'Ядро навчання',
@@ -30,6 +37,11 @@ export const categories = [
     note: 'Семантичні та інстанційні маски',
   },
   {
+    id: 'video',
+    label: 'Відео й трекінг',
+    note: 'ByteTrack, BoT-SORT, підрахунок',
+  },
+  {
     id: 'edge',
     label: 'Edge і деплой',
     note: 'ONNX, квантизація, бортові пристрої',
@@ -41,7 +53,7 @@ export const categories = [
   },
 ]
 
-export const glossary = [
+const legacyGlossary = [
   {
     id: 'loss',
     code: 'GLS-01',
@@ -1381,6 +1393,78 @@ export const glossary = [
       'GIS-частина споживає уніфікований вихід (bbox/маски + метрики), тому YOLOv11 → YOLO26 → RT-DETR можна міняти, не чіпаючи решту пайплайна.',
     related: ['pipeline', 'reproducibility', 'yolo'],
   },
+]
+
+const LEGACY_LESSON_MAP = {
+  1: [3],
+  2: [8],
+  3: [4, 8],
+  4: [6],
+  5: [6],
+  6: [9],
+  7: [10],
+  8: [11],
+  9: [12],
+}
+
+const EXTRA_LESSONS = {
+  yolo: [5],
+  ultralytics: [5],
+  bbox: [5],
+  confidence: [5],
+  iou: [5, 8],
+  imgsz: [5, 8],
+  precision: [8],
+  recall: [5, 8],
+  map: [7, 8],
+  'data-leakage': [7, 8],
+  'grouped-split': [7, 8],
+  dataset: [7],
+  augmentation: [7],
+  classification: [4],
+  'learning-rate': [4, 8],
+  pretrained: [4],
+  'transfer-learning': [4],
+  freeze: [4],
+  backbone: [4],
+  head: [4],
+  'feature-extraction': [4],
+  segmentation: [9],
+  mask: [9],
+  sam: [9],
+  polygon: [9],
+  'data-drift': [10],
+  'active-learning': [10],
+  monitoring: [10],
+  versioning: [7, 10],
+  onnx: [11],
+  quantization: [11],
+  int8: [11],
+  'edge-ai': [11],
+  pipeline: [12],
+  reproducibility: [12],
+  modularity: [12],
+  'small-objects': [6],
+  tiling: [6],
+  overlap: [6],
+  sahi: [6],
+}
+
+function mapLegacyLessons(entry) {
+  const mapped = new Set()
+  for (const lesson of entry.lessons || []) {
+    for (const next of LEGACY_LESSON_MAP[lesson] || [lesson]) mapped.add(next)
+  }
+  for (const next of EXTRA_LESSONS[entry.id] || []) mapped.add(next)
+  return [...mapped].sort((a, b) => a - b)
+}
+
+export const glossary = [
+  ...legacyGlossary.map((entry) => ({
+    ...entry,
+    lessons: mapLegacyLessons(entry),
+  })),
+  ...basicGlossary,
 ]
 
 export const glossaryById = Object.fromEntries(glossary.map((entry) => [entry.id, entry]))

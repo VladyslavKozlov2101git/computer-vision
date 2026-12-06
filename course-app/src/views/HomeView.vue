@@ -18,8 +18,9 @@ function lessonTime(number) {
         <span class="eyebrow">Персональний курс · kupiansk_craters</span>
         <h1 class="home-hero__title">Атлас комп’ютерного зору</h1>
         <p class="home-hero__lead">
-          Дев’ять занять під вашу дисертацію: від власного циклу PyTorch до edge-деплою.
-          Кожне поняття підкреслене — наведіть або клікніть, щоб відкрити визначення.
+          Дванадцять занять від пікселя до детектора: фільтри, краї, CNN, YOLO, дані,
+          сегментація й edge. Усе — на ваших плитках вирв. Кожне поняття підкреслене:
+          наведіть або клікніть, щоб відкрити визначення.
         </p>
         <p class="home-hero__demo">
           <RichText
@@ -27,7 +28,7 @@ function lessonTime(number) {
           />
         </p>
         <div class="home-hero__actions">
-          <RouterLink to="/lesson/pytorch-training-loop" class="button button--primary">
+          <RouterLink to="/lesson/images-filtering" class="button button--primary">
             Почати заняття 01
           </RouterLink>
           <RouterLink to="/glossary" class="button button--ghost">Відкрити словничок</RouterLink>
@@ -35,7 +36,7 @@ function lessonTime(number) {
         <dl class="home-stats">
           <div class="home-stats__item">
             <dt>Занять</dt>
-            <dd>9</dd>
+            <dd>{{ roadmap.length }}</dd>
           </div>
           <div class="home-stats__item">
             <dt>Готово</dt>
@@ -93,10 +94,11 @@ function lessonTime(number) {
     <section class="home-section">
       <div class="section-head">
         <span class="eyebrow">Маршрут</span>
-        <h2 class="section-head__title">Дев’ять кроків до відтворюваного пайплайна</h2>
+        <h2 class="section-head__title">Дванадцять кроків: від пікселя до детектора</h2>
         <p class="section-head__note">
-          Заняття йдуть по порядку: кожне спирається на попереднє.
+          Як у курсі Beetroot, але з прикладами ваших вирв: кожне заняття спирається на попереднє.
         </p>
+
       </div>
 
       <div class="lesson-grid">

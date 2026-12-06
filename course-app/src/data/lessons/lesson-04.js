@@ -1,286 +1,357 @@
 export default {
   number: '04',
-  slug: 'small-objects-sahi',
-  title: 'Дрібні об’єкти: тайлінг і SAHI',
-  subtitle: 'Повнота 65–82 % і мінімальна вирва 3,74 м — як витягнути дрібні плями',
+  slug: 'resnet18-transfer-learning',
+  title: 'Transfer learning на ResNet18',
+  subtitle: 'Класифікація плиток «вирва / фон» на переднавченій мережі',
   eyebrow: 'Заняття 04',
-  time: '40 хв теорії · 90 хв практики',
-  source: 'personal-course/04-small-objects-sahi',
-  tags: ['SAHI', 'tiling', 'small objects'],
+  time: '50 хв теорії · 90 хв практики',
+  source: 'Beetroot Academy, заняття 4 · technologies/08-resnet18.md',
+  tags: ['ResNet18', 'transfer learning', 'classification'],
   result:
-    'Виміряне порівняння «SAHI vs ваш тайлінг vs просто більший imgsz» за recall і латентністю.',
+    'Класифікатор плиток на ResNet18 + криві train/val, confusion matrix і висновок про domain gap.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
       text: 'Мета й зв’язок із дисертацією',
     },
     {
       type: 'p',
-      text: 'Ваші вирви — {{small-objects}}: найменша знайдена 3,74 м, {{recall}} 65–82 %, а дрібніші за межу виявлення губляться.',
+      text: 'У занятті 3 ви навчили маленьку CNN з нуля. Це працює на 200–300 плитках, але для реального датасету краще взяти {{pretrained}} мережу, яка вже бачила мільйони зображень.',
     },
     {
       type: 'p',
-      text: 'Ви вже зробили власний {{tiling}} (640×640, {{overlap}} 96). Заняття систематизує це й дає {{sahi|SAHI}} як готовий інструмент із чесним порівнянням.',
+      text: 'Для вашої задачі це проміжний крок: спершу навчитися розрізняти плитку з вирвою і фон, а вже потім переходити до {{bbox}} й YOLO. {{transfer-learning}} дає сильний старт навіть на малих даних.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'Виміряне порівняння «{{sahi|SAHI}} vs ваш {{tiling}} vs просто більший `imgsz`» за {{recall}} і {{latency}}.',
+      text: 'Класифікатор плиток на {{resnet18|ResNet18}} + {{learning-curve}} train/val, {{confusion-matrix}} і висновок про {{domain-gap}}.',
     },
     {
       type: 'h2',
-      id: 'why',
-      num: '02',
-      text: 'Чому дрібні об’єкти важкі',
+      id: 'transfer',
+      text: 'Що таке transfer learning',
     },
     {
       type: 'p',
-      text: 'Мережа зменшує зображення на кілька порядків (stride). Дрібна пляма перетворюється на 1–2 пікселі у глибоких шарах і «зникає».',
+      text: 'Мережа, навчена на ImageNet, уже вміє бачити {{edge}}, текстури, форми й частини об’єктів. Ми не вчимо її з нуля, а **переносимо** ці ознаки й доучуємо під свою задачу.',
     },
     {
-      type: 'p',
-      text: 'Зменшення великого кадру до 1500 пкс (як у вашому оригінальному скрипті) давало 2,8 м/пкс — вирви зникали. {{gsd}} зростає, і детектор фізично не бачить пляму.',
+      type: 'ul',
+      items: [
+        '**{{pretrained}}** — ваги, навчені на великому наборі (ImageNet).',
+        '**{{backbone}}** — частина мережі, що виділяє ознаки.',
+        '**{{head}}** — вихідний шар; для нової задачі його замінюють.',
+        '**{{classification}}** — наша перша задача: «вирва / фон» для плитки.',
+      ],
     },
     {
       type: 'h2',
-      id: 'tiling',
-      num: '03',
-      text: 'Тайлінг (slicing)',
+      id: 'strategies',
+      text: 'Freeze vs unfreeze',
+    },
+    {
+      type: 'ul',
+      items: [
+        '**{{feature-extraction}}** — {{freeze}} {{backbone}}, тренуємо лише {{head}}. Швидко й безпечно при малих даних.',
+        '**{{fine-tuning}}** — розморожуємо частину або весь backbone з малим {{learning-rate}}. Точніше, але ризик {{overfitting}}.',
+        'Стратегія за замовчуванням: спершу freeze, потім unfreeze останнього блоку й порівняти.',
+      ],
+    },
+    {
+      type: 'h2',
+      id: 'resnet',
+      text: 'ResNet18',
     },
     {
       type: 'p',
-      text: 'Ріжемо великий растр на {{tile}} у **нативній роздільності**, проганяємо детектор по кожній, потім **зливаємо** результати. Об’єкт на межі ловиться {{overlap}}.',
+      text: 'ResNet18 — 18-шарова згорткова мережа з residual-зв’язками. Вона легка (≈11 млн параметрів), швидко тренується й добре працює як baseline для {{classification}}.',
+    },
+    {
+      type: 'p',
+      text: 'ResNet приймає вхід 224×224 і повертає 1000 класів ImageNet. Ми замінюємо останній повнозв’язний шар на `Linear(512, 2)` — і отримуємо класифікатор вирв.',
+    },
+    {
+      type: 'h2',
+      id: 'curves',
+      text: 'Криві train/val',
+    },
+    {
+      type: 'p',
+      text: '{{learning-curve}} показують, чи модель вчиться. Якщо train loss падає, а val loss росте — це {{overfitting}}. Якщо обидві криві високі й не падають — {{underfitting}}.',
     },
     {
       type: 'callout',
       tone: 'note',
-      title: 'Ключова умова',
-      text: 'Тайлити треба нативний растр, а не вже зменшений кадр. Інакше {{tiling}} не повертає роздільність, а лише ділить втрачену інформацію.',
+      title: 'Дивіться на розрив',
+      text: 'Не лише на фінальне число. Розрив між train і val говорить про узагальнення більше, ніж один графік accuracy.',
     },
     {
       type: 'h2',
-      id: 'sahi',
-      num: '04',
-      text: 'SAHI',
+      id: 'confusion',
+      text: 'Confusion matrix і метрики',
     },
     {
       type: 'p',
-      text: '**Slicing Aided Hyper Inference** — бібліотека, що автоматизує: нарізання з {{overlap}}, {{inference}} по тайлах, опційний повний прохід, злиття через {{nms}}. Працює поверх будь-якого детектора (YOLO, RT-DETR).',
+      text: '{{confusion-matrix}} показує, скільки плиток модель назвала правильно й у який бік помилилась. З неї рахують {{precision}}, {{recall}} і {{f1}} для кожного класу.',
+    },
+    {
+      type: 'p',
+      text: 'Для вирв важлива {{recall}}: пропущена вирва — це помилка в підрахунку. Але якщо модель знаходить усе підряд, {{precision}} падає, і з’являються хибні на текстурах.',
     },
     {
       type: 'h2',
-      id: 'cost',
-      num: '05',
-      text: 'Ціна',
+      id: 'augmentation',
+      text: 'Аугментація',
     },
     {
       type: 'p',
-      text: 'Більше тайлів → більше обчислень і {{latency}}. `overlap` завеликий → дублі й повільність. Потрібен баланс і склейка дублів (через {{nms}}).',
+      text: '{{augmentation}} штучно розширює набір: повороти, віддзеркалення, зміна яскравості, шум. Для вирв обертання безпечне — у плями немає виділеного напрямку.',
+    },
+    {
+      type: 'h2',
+      id: 'domain',
+      text: 'Доменний розрив',
+    },
+    {
+      type: 'p',
+      text: 'Модель навчалася на ортофотопланах, а на вхід приходить мозаїка Esri з JPEG-артефактами. Це {{domain-gap}}: повнота падає, хибні на текстурах ростуть. {{contrast-stretch}} і донавчання на цільовому сенсорі — частина лікування.',
     },
     {
       type: 'h2',
       id: 'plain',
-      num: '06',
       text: 'На пальцях',
     },
     {
       type: 'callout',
       tone: 'idea',
-      title: 'Лупа й карта',
-      text: 'Ви читаєте дрібний текст на великій карті. Якщо відійти, щоб уся карта влізла в поле зору, літери зникають. Тому берете **лупу й читаєте по квадратах**, а потім склеюєте прочитане. `overlap` — це коли сусідні квадрати трохи перекриваються, щоб слово на межі не загубилося. SAHI — та сама лупа, тільки автоматизована.',
+      title: 'Лікар-рентгенолог',
+      text: 'Досвідчений лікар уже вміє читати знімки. Його не вчать з нуля — показують нові знімки конкретного апарата й кажуть: «ось тут тіні виглядають інакше». Це {{fine-tuning}}. Заморозити {{backbone}} — «не чіпати базові знання, лише навчити розрізняти нове».',
     },
     {
       type: 'h2',
       id: 'quiz',
-      num: '07',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
       items: [
         {
-          q: 'Чому зменшення всього растра до 1500 пкс вбиває дрібні вирви?',
-          a: 'Знижується роздільність: {{gsd}} зростає, дрібна пляма стає кілька пікселів і не розпізнається.',
+          q: 'Чому transfer learning економить дані?',
+          a: '{{pretrained}} {{backbone}} уже виділяє {{edge}} й текстури; ми доучуємо лише {{head}} або частину мережі.',
         },
         {
-          q: 'Навіщо `overlap` між тайлами?',
-          a: 'Щоб об’єкт на межі двох тайлів потрапив повністю хоча б в один.',
+          q: 'Що дає freeze backbone?',
+          a: 'Швидке навчання {{head}} на малих даних і менший ризик {{overfitting}}.',
         },
         {
-          q: 'Що робить SAHI поверх детектора?',
-          a: 'Автоматизує нарізання, {{inference}} по тайлах і злиття результатів (з {{nms}}).',
+          q: 'Чому при unfreeze беруть малий learning rate?',
+          a: 'Щоб не зруйнувати вже навчені ознаки великим кроком.',
         },
         {
-          q: 'Яка ціна тайлінгу?',
-          a: 'Більша {{latency}} й обчислення, а також ризик дублів на межах.',
+          q: 'Як за кривими відрізнити overfitting від underfitting?',
+          a: '{{overfitting}}: train ↓, val ↑ або розрив росте. {{underfitting}}: обидві криві високі й не падають.',
         },
         {
-          q: 'Коли краще просто збільшити `imgsz`, а не тайлити?',
-          a: 'Коли об’єкти не надто дрібні й збільшення роздільності входу дає достатній приріст за меншу ціну. Перевіряти емпірично.',
+          q: 'Що показує confusion matrix для класу «вирва»?',
+          a: 'Скільки вирв знайдено правильно (TP), скільки пропущено (FN) і скільки фону хибно названо вирвою (FP).',
         },
       ],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '08',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'Akyon et al. *SAHI*, 2022 — [arXiv:2202.06934](https://arxiv.org/abs/2202.06934).',
-        'SAHI repo — [github.com/obss/sahi](https://github.com/obss/sahi).',
-        'Ultralytics Predict — [docs.ultralytics.com](https://docs.ultralytics.com/modes/predict/).',
+        'PyTorch transfer learning tutorial — [pytorch.org/tutorials](https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html).',
+        'torchvision ResNet — [pytorch.org/vision](https://pytorch.org/vision/stable/models.html).',
+        'Beetroot Academy, заняття 4 «Transfer learning на практиці».',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '09',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/04-sahi/`: таблиця порівняння методів на одному полігоні, конфіг {{sahi|SAHI}}, висновок про доцільність.',
+      text: '`work/04-transfer/`: скрипт навчання, криві train/val, confusion matrix, таблиця `freeze | unfreeze` і висновок про domain gap.',
     },
   ],
   practice: [
     {
       type: 'h2',
       id: 'goal',
-      num: '01',
       text: 'Мета практики',
     },
     {
       type: 'p',
-      text: 'Чесно порівняти три підходи на одному полігоні: ваш {{tiling}}, {{sahi|SAHI}}, просто більший `imgsz`.',
+      text: 'Донавчити ResNet18 розрізняти плитки `crater/` і `background/`, порівняти freeze та unfreeze і порахувати метрики.',
     },
     {
       type: 'h2',
       id: 'prep',
-      num: '02',
       text: 'Передумови',
     },
     {
       type: 'ul',
       items: [
-        '`pip install sahi ultralytics`.',
-        '`VHR_28.07.2025_полігон.tif` і полігон `дослідний-полігон.geojson`.',
-        'Навчена модель із заняття 3.',
+        '`torch`, `torchvision`, `matplotlib`, `pillow`.',
+        '200–300 {{tile}} у `data/tiles/crater/` і `data/tiles/background/`.',
+        'GPU бажано, але маленький ResNet18 тренується й на CPU.',
       ],
     },
     {
       type: 'h2',
       id: 'steps',
-      num: '03',
       text: 'Покроково',
     },
     {
       type: 'h3',
-      text: '1. Прогін SAHI',
+      text: '1. Трансформації й дані',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `from sahi import AutoDetectionModel
-from sahi.predict import get_sliced_prediction
-det = AutoDetectionModel.from_pretrained(
-    model_type="ultralytics",
-    model_path="runs/craters/local-ft/weights/best.pt",
-    confidence_threshold=0.45, device="cuda:0")
-res = get_sliced_prediction("VHR_28.07.2025_полігон.tif", det,
-    slice_height=640, slice_width=640,
-    overlap_height_ratio=0.15, overlap_width_ratio=0.15)
-print(len(res.object_prediction_list))`,
+      code: `from torchvision import datasets, transforms
+from torch.utils.data import DataLoader, random_split
+
+train_tf = transforms.Compose([
+    transforms.Resize((224,224)),
+    transforms.RandomHorizontalFlip(),
+    transforms.RandomVerticalFlip(),
+    transforms.RandomRotation(15),
+    transforms.ColorJitter(brightness=0.15),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485,0.456,0.406], [0.229,0.224,0.225]),
+])
+val_tf = transforms.Compose([
+    transforms.Resize((224,224)),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485,0.456,0.406], [0.229,0.224,0.225]),
+])
+ds = datasets.ImageFolder("data/tiles", transform=train_tf)
+tr, va = random_split(ds, [int(.8*len(ds)), len(ds)-int(.8*len(ds))])
+tr_dl, va_dl = DataLoader(tr, 16, shuffle=True), DataLoader(va, 16)`,
     },
     {
       type: 'h3',
-      text: '2. Прогін вашим тайлінгом',
+      text: '2. Завантажте ResNet18 і заморозьте backbone',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `import torch, torch.nn as nn
+from torchvision import models
+
+model = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
+for p in model.parameters():
+    p.requires_grad = False
+model.fc = nn.Linear(model.fc.in_features, 2)   # нова голова
+opt = torch.optim.Adam(model.fc.parameters(), lr=1e-3)`,
+    },
+    {
+      type: 'h3',
+      text: '3. Тренувальний цикл',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `lossf = nn.CrossEntropyLoss()
+for epoch in range(5):
+    model.train()
+    for x, y in tr_dl:
+        opt.zero_grad()
+        loss = lossf(model(x), y)
+        loss.backward()
+        opt.step()
+    model.eval(); correct = 0
+    with torch.no_grad():
+        for x, y in va_dl:
+            correct += (model(x).argmax(1) == y).sum().item()
+    print(epoch, "val_acc", correct / len(va))`,
+    },
+    {
+      type: 'h3',
+      text: '4. Розморозьте останній блок',
     },
     {
       type: 'p',
-      text: 'Запустіть `detect_craters_tiled.py` як є — це базова лінія.',
+      text: 'Розморозьте `model.layer4` і повторіть навчання з меншим `lr` (`1e-4`). Порівняйте {{learning-curve}} і val accuracy з режимом freeze.',
     },
     {
       type: 'h3',
-      text: '3. Прогін без тайлінгу',
+      text: '5. Confusion matrix і метрики',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `preds, labels = [], []
+model.eval()
+with torch.no_grad():
+    for x, y in va_dl:
+        preds += model(x).argmax(1).tolist()
+        labels += y.tolist()
+
+cm = torch.zeros(2,2, dtype=torch.int)
+for t, p in zip(labels, preds):
+    cm[t, p] += 1
+precision = cm.diag() / cm.sum(0).clamp(min=1)
+recall = cm.diag() / cm.sum(1).clamp(min=1)
+f1 = 2*precision*recall / (precision+recall).clamp(min=1e-9)
+print(cm); print("P", precision, "R", recall, "F1", f1)`,
+    },
+    {
+      type: 'h3',
+      text: '6. Порівняйте з CNN із заняття 3',
     },
     {
       type: 'p',
-      text: '`m.predict(..., imgsz=1280)` — іноді більшого входу достатньо, і тоді тайлінг не потрібен.',
-    },
-    {
-      type: 'h3',
-      text: '4. Порахуйте повноту',
-    },
-    {
-      type: 'p',
-      text: 'Візьміть 3–5 вікон по 170×170 м, вручну порахуйте вирви й порахуйте {{recall}} кожного методу.',
-    },
-    {
-      type: 'h3',
-      text: '5. Порахуйте хибні',
-    },
-    {
-      type: 'p',
-      text: 'Сума детекцій на `craters-NO_surface` — це {{tp-fp-fn|TP/FP/FN}} для оцінки хибних спрацювань.',
-    },
-    {
-      type: 'h3',
-      text: '6. Заповніть таблицю',
-    },
-    {
-      type: 'table',
-      head: ['Метод', 'recall', 'FP', 'Час на полігон'],
-      rows: [
-        ['ручний тайлінг', '', '', ''],
-        ['SAHI', '', '', ''],
-        ['imgsz=1280', '', '', ''],
-      ],
+      text: 'Запишіть у таблицю: модель, val accuracy, {{recall}} класу `crater`, час на епоху. Зробіть висновок, чи виправдовує ResNet18 складність на вашому обсязі даних.',
     },
     {
       type: 'h2',
       id: 'checklist',
-      num: '04',
       text: 'Чекліст',
     },
     {
       type: 'checklist',
       items: [
-        'SAHI запущено на полігоні.',
-        'Пораховано повноту на ручних вікнах.',
-        'Пораховано хибні на негативах.',
-        'Заміряно час кожного методу.',
-        'Заповнено таблицю й зроблено висновок.',
+        'Дані завантажуються через ImageFolder.',
+        'ResNet18 з новою головою навчений у режимі freeze.',
+        'Виконано unfreeze і порівняно метрики.',
+        'Побудовано криві train/val.',
+        'Пораховано confusion matrix, P/R/F1.',
+        'Є порівняння з CNN із заняття 3.',
       ],
     },
     {
       type: 'h2',
       id: 'deliver',
-      num: '05',
       text: 'Що здати',
     },
     {
       type: 'p',
-      text: '`work/04-sahi/`: конфіг {{sahi|SAHI}}, скрипт/команди, таблиця порівняння, висновок «що брати в продакшн».',
+      text: '`work/04-transfer/`: скрипт, криві, confusion matrix, таблиця режимів і висновок про {{domain-gap}}.',
     },
     {
       type: 'h2',
       id: 'success',
-      num: '06',
       text: 'Критерії успіху',
     },
     {
       type: 'ul',
       items: [
-        'Розумієте ціну тайлінгу ({{latency}} vs {{recall}}).',
-        'Можете обґрунтувати вибір методу числами, а не відчуттям.',
+        'Пояснюєте, що таке {{pretrained}} і навіщо замінювати {{head}}.',
+        'Розумієте різницю {{feature-extraction}} і {{fine-tuning}}.',
+        'Можете прочитати {{confusion-matrix}} і назвати ціну FP vs FN для вирв.',
       ],
     },
   ],

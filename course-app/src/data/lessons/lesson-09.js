@@ -1,256 +1,211 @@
+import base from './archive/segmentation.js'
+
+const baseQuiz = base.theory.find((block) => block.type === 'quiz')
+const baseIdea = base.theory[13]
+
+const trackingTheory = [
+  {
+    type: 'h2',
+    id: 'tracking',
+    text: 'Трекінг: що це',
+  },
+  {
+    type: 'p',
+    text: '{{tracking}} — це зіставлення об’єктів між кадрами. Детектор дає {{bbox}} на кожному кадрі, а трекер присвоює стабільний `id` і веде об’єкт далі.',
+  },
+  {
+    type: 'ul',
+    items: [
+      '**{{bytetrack}}** — швидкий і простий трекер, добре працює на щільних сценах.',
+      '**{{botsort}}** — додає рух камери й зовнішній вигляд об’єкта, стійкіший до перекриттів.',
+      '{{ultralytics}} інтегрує трекінг у `model.track()` із конфігами `bytetrack.yaml` / `botsort.yaml`.',
+    ],
+  },
+  {
+    type: 'code',
+    lang: 'python',
+    code: `from ultralytics import YOLO
+m = YOLO("yolo26n.pt")
+m.track(source="clip.mp4", tracker="bytetrack.yaml",
+        persist=True, save=True)`,
+  },
+  {
+    type: 'h2',
+    id: 'line-crossing',
+    text: 'Підрахунок перетину лінії',
+  },
+  {
+    type: 'p',
+    text: '{{line-crossing}} — практичний спосіб рахувати об’єкти на відео: коли центр рамки з `id` перетинає задану лінію, лічильник збільшується. Для ваших знімків різних дат трекінг радше допомагає зіставляти зміни, ніж рахувати потік.',
+    },
+  {
+    type: 'p',
+    text: 'Ключове — не рахувати той самий `id` двічі й не губити його при короткому перекритті. Тому {{bytetrack}} і {{botsort}} тримають історію руху.',
+  },
+]
+
+const trackingPractice = [
+  {
+    type: 'h3',
+    text: '7. Трекінг на відео',
+  },
+  {
+    type: 'p',
+    text: 'Запустіть {{tracking}} із {{bytetrack}} і {{botsort}} на тому самому відео. Порівняйте, скільки унікальних `id` бачить кожен трекер і де вони губляться.',
+  },
+  {
+    type: 'code',
+    lang: 'python',
+    code: `from ultralytics import YOLO
+for tracker in ["bytetrack.yaml", "botsort.yaml"]:
+    m = YOLO("yolo26n.pt")
+    m.track(source="clip.mp4", tracker=tracker, persist=True, save=True)`,
+  },
+  {
+    type: 'h3',
+    text: '8. Підрахунок перетину лінії',
+  },
+  {
+    type: 'code',
+    lang: 'python',
+    code: `from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+line_y = 300
+count, prev = 0, {}
+for r in model.track("clip.mp4", tracker="bytetrack.yaml", stream=True, persist=True):
+    if r.boxes.id is None:
+        continue
+    boxes = r.boxes.xyxy.cpu().numpy()
+    ids = r.boxes.id.int().tolist()
+    for box, tid in zip(boxes, ids):
+        cy = (box[1] + box[3]) / 2
+        if tid in prev and prev[tid] < line_y <= cy:
+            count += 1
+        prev[tid] = cy
+print("crossed", count)`,
+  },
+  {
+    type: 'p',
+    text: 'Для {{line-crossing}} важливо, щоб лінія була нерухома, а камера — стабільна. Інакше трекер губить `id`, і лічильник бреше.',
+  },
+]
+
+const checklistIndex = base.practice.findIndex((block) => block.id === 'checklist')
+const deliverIndex = base.practice.findIndex((block) => block.id === 'deliver')
+const successIndex = base.practice.findIndex((block) => block.id === 'success')
+const baseChecklist = base.practice[checklistIndex + 1]
+const baseSuccess = base.practice[successIndex + 1]
+
 export default {
+  ...base,
   number: '09',
-  slug: 'pipeline-capstone',
-  title: 'Наскрізний пайплайн і capstone',
-  subtitle: 'Збір → розмітка → тренування → валідація → деплой → моніторинг',
+  slug: 'segmentation-tracking',
+  title: 'Сегментація та трекінг',
+  subtitle: 'YOLO26-seg, SAM для точної площі + ByteTrack/BoT-SORT для відео',
   eyebrow: 'Заняття 09',
-  time: '40 хв теорії · 120 хв практики',
-  source: 'personal-course/09-pipeline-capstone',
-  tags: ['pipeline', 'reproducibility', 'capstone'],
+  time: '60 хв теорії · 120 хв практики',
+  source: 'Beetroot Academy, заняття 9 · personal-course/06',
+  tags: ['segmentation', 'SAM', 'tracking'],
   result:
-    'End-to-end пайплайн + короткий reproducibility-README, готовий блок для дисертації та захисту.',
+    'Маска зони бомбтурбації + трекер із підрахунком перетинів на відео.',
   theory: [
     {
       type: 'h2',
       id: 'meta',
-      num: '01',
       text: 'Мета й зв’язок із дисертацією',
     },
     {
       type: 'p',
-      text: 'Окремо у вас є все: дані, модель, скрипт QGIS, формули обсягу. Заняття збирає це в **один відтворюваний {{pipeline}}** і оформлює як capstone — готовий блок для дисертації та захисту.',
+      text: 'Зараз площу зони бомбтурбації ви отримуєте з рамки: `діаметр = bbox × 0,51`. Це наближення. {{segmentation}} дає {{mask}} плями напряму, тобто точнішу площу й обсяг.',
+    },
+    {
+      type: 'p',
+      text: 'Друга частина заняття — {{tracking}}: зіставлення об’єктів між кадрами й підрахунок {{line-crossing}}. Для знімків різних дат це допомагає порівнювати зміни, для відео — рахувати потік.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'End-to-end {{pipeline}}: збір → розмітка → тренування → валідація → деплой → {{monitoring}} + короткий README з {{reproducibility}}.',
+      text: '{{mask}} зони бомбтурбації + порівняння обсягу «bbox-конус» vs «{{mask}}» + трекер із підрахунком перетинів.',
     },
-    {
-      type: 'h2',
-      id: 'stages',
-      num: '02',
-      text: 'Етапи пайплайну',
-    },
-    {
-      type: 'ol',
-      items: [
-        '**Дані** — джерело (Sentinel/Planet/Esri), {{tiling}}, препроцесинг.',
-        '**Розмітка** — правила (рамка = зона бомбтурбації), негативи, перехресна перевірка.',
-        '**Тренування** — версія моделі, {{hyperparameters}}, {{seed}}.',
-        '**Валідація** — {{grouped-split}}, mAP, аналіз помилок.',
-        '**Деплой** — {{onnx|ONNX}}/{{quantization}}, QGIS-інтеграція, {{edge-ai}}.',
-        '**Моніторинг** — {{data-drift|data drift}}, low-confidence, {{data-flywheel}}.',
-      ],
-    },
-    {
-      type: 'h2',
-      id: 'repro',
-      num: '03',
-      text: 'Відтворюваність',
-    },
-    {
-      type: 'p',
-      text: '{{reproducibility}} означає фіксувати версії даних і моделі, {{seed}}, препроцесинг, пороги й середовище (requirements). «Число без джерела — помилка» — ваш принцип; тут це версійна таблиця + скрипти.',
-    },
-    {
-      type: 'h2',
-      id: 'modular',
-      num: '04',
-      text: 'Модульність',
-    },
-    {
-      type: 'p',
-      text: '{{modularity}}: кожен етап — окремий скрипт або функція з чітким входом/виходом. Це дозволяє замінити модель (YOLOv11 → YOLO26 → RT-DETR) без переписування GIS-частини — саме те, що ви заявили в статті.',
-    },
+    ...base.theory.slice(4, 12),
+    ...trackingTheory,
     {
       type: 'h2',
       id: 'plain',
-      num: '05',
       text: 'На пальцях',
     },
-    {
-      type: 'callout',
-      tone: 'idea',
-      title: 'Конвеєр заводу',
-      text: '{{pipeline}} — це **конвеєр заводу**: на вході сировина (знімки), на виході — готова таблиця збитків. Кожна станція робить одну річ і передає далі. Якщо один верстат (модель) кращий — його міняють, не перебудовуючи весь завод. {{monitoring}} — це датчики, що пищать, коли сировина змінилася.',
-    },
+    baseIdea,
     {
       type: 'h2',
       id: 'quiz',
-      num: '06',
       text: 'Перевірка розуміння',
     },
     {
       type: 'quiz',
       items: [
+        ...baseQuiz.items,
         {
-          q: 'Назвіть шість етапів пайплайну.',
-          a: 'Дані → розмітка → тренування → валідація → деплой → {{monitoring}}.',
+          q: 'Чим трекінг відрізняється від детекції?',
+          a: '{{detection}} знаходить об’єкти на кадрі, {{tracking}} зіставляє їх між кадрами й присвоює стабільний `id`.',
         },
         {
-          q: 'Що потрібно зафіксувати для відтворюваності?',
-          a: 'Версії даних і моделі, {{seed}}, препроцесинг, пороги, середовище.',
-        },
-        {
-          q: 'Чому модульність дозволяє міняти модель без переписування GIS?',
-          a: 'GIS-частина споживає уніфікований вихід (bbox/маски + метрики), тож модель — змінний модуль.',
-        },
-        {
-          q: 'Яке місце моніторингу в пайплайні?',
-          a: 'Після деплою: стежить за {{data-drift|data drift}}/low-confidence і запускає новий оберт {{data-flywheel}}.',
-        },
-        {
-          q: 'Як зв’язати метрику якості з економічною оцінкою шкоди?',
-          a: '{{recall}} і точність геометрії вирв напряму визначають обсяг і суму збитків (у вас — чутливість ±25,9 %).',
+          q: 'Коли ByteTrack, а коли BoT-SORT?',
+          a: '{{bytetrack}} простіший і швидший; {{botsort}} стійкіший до руху камери й перекриттів.',
         },
       ],
     },
     {
       type: 'h2',
       id: 'sources',
-      num: '07',
       text: 'Джерела',
     },
     {
       type: 'ul',
       items: [
-        'Sculley et al. *Hidden Technical Debt in ML Systems*, NeurIPS 2015.',
-        'Ultralytics Docs — [docs.ultralytics.com](https://docs.ultralytics.com/) (train/val/export/predict).',
-        'Ваша `Статті/JGGG/5 ГІС/detect_craters_tiled.py` — зразок модульної GIS-інтеграції.',
-        'Ваш `_index.md` JGGG — версійна історія `/9 → /15`.',
+        'Kirillov et al. *Segment Anything*, 2023 — [arXiv:2304.02643](https://arxiv.org/abs/2304.02643).',
+        'Ultralytics Segment — [docs.ultralytics.com](https://docs.ultralytics.com/tasks/segment/).',
+        'Ultralytics Track — [docs.ultralytics.com](https://docs.ultralytics.com/modes/track/).',
+        'ByteTrack — [github.com/ifzhang/ByteTrack](https://github.com/ifzhang/ByteTrack).',
+        'BoT-SORT — [github.com/NirAharon/BoT-SORT](https://github.com/NirAharon/BoT-SORT).',
       ],
     },
     {
       type: 'h2',
       id: 'artifact',
-      num: '08',
       text: 'Артефакт заняття',
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/09-capstone/`: схема {{pipeline}}, reproducibility-README, зведена таблиця методів, план розвитку, 5–7 слайдів. Це і є capstone-проєкт курсу.',
+      text: '`work/09-segmentation/`: маски, таблиця «площа bbox vs маска», перерахований обсяг, відео з трекером і підрахунком перетинів, висновок.',
     },
   ],
   practice: [
+    ...base.practice.slice(0, checklistIndex),
+    ...trackingPractice,
+    base.practice[checklistIndex],
     {
-      type: 'h2',
-      id: 'goal',
-      num: '01',
-      text: 'Мета практики',
-    },
-    {
-      type: 'p',
-      text: 'Зібрати все в один відтворюваний {{pipeline}} і оформити capstone для дисертації.',
-    },
-    {
-      type: 'h2',
-      id: 'prep',
-      num: '02',
-      text: 'Передумови',
-    },
-    {
-      type: 'ul',
-      items: ['Готові артефакти занять 1–8 у `work/`.'],
-    },
-    {
-      type: 'h2',
-      id: 'steps',
-      num: '03',
-      text: 'Покроково',
-    },
-    {
-      type: 'h3',
-      text: '1. Схема пайплайну',
-    },
-    {
-      type: 'p',
-      text: 'Намалюйте шість етапів (Mermaid або рисунок): `збір → розмітка → тренування → валідація → деплой` → {{monitoring}}.',
-    },
-    {
-      type: 'h3',
-      text: '2. Reproducibility-README',
-    },
-    {
-      type: 'ul',
+      ...baseChecklist,
       items: [
-        'Джерело даних + версія.',
-        'Правила розмітки (рамка = зона бомбтурбації).',
-        'Команда тренування + `seed`.',
-        'Команда валідації + метрики.',
-        'Команда або скрипт деплою ({{onnx|ONNX}}/{{quantization}}).',
-        'Версійна таблиця `/9 → /15 → local → ONNX`.',
+        ...baseChecklist.items,
+        'Трекер ByteTrack/BoT-SORT запущено на відео.',
+        'Пораховано перетини лінії й перевірено, що id не дублюються.',
       ],
     },
-    {
-      type: 'h3',
-      text: '3. Зведена таблиця методів',
-    },
-    {
-      type: 'table',
-      head: ['Підхід', 'Повнота', 'Обсяг', 'Вартість / latency'],
-      rows: [
-        ['bbox × 0,51 (`/15`)', '82 % (18/22)', '1 046 м³', '—'],
-        ['+ {{segmentation}}', '', '', ''],
-        ['+ {{sahi}}', '', '', ''],
-        ['+ {{int8}} edge', '', '', ''],
-      ],
-    },
-    {
-      type: 'h3',
-      text: '4. План розвитку',
-    },
+    base.practice[deliverIndex],
     {
       type: 'p',
-      text: 'Три кроки: наприклад, SAM-маска, {{jetson}}, розширення на інші області.',
+      text: '`work/09-segmentation/`: маски, таблиця «площа bbox vs маска», перерахунок обсягу, відео з трекером і висновок.',
     },
+    base.practice[successIndex],
     {
-      type: 'h3',
-      text: '5. Слайди',
-    },
-    {
-      type: 'p',
-      text: '5–7 слайдів для захисту capstone: задача, дані, метод, метрики, економічний ефект, обмеження, наступні кроки.',
-    },
-    {
-      type: 'h2',
-      id: 'checklist',
-      num: '04',
-      text: 'Чекліст',
-    },
-    {
-      type: 'checklist',
+      ...baseSuccess,
       items: [
-        'Схема пайплайну намальована.',
-        'Reproducibility-README заповнений.',
-        'Зведена таблиця методів заповнена.',
-        'План розвитку (3 кроки) є.',
-        'Слайди підготовлені.',
-      ],
-    },
-    {
-      type: 'h2',
-      id: 'deliver',
-      num: '05',
-      text: 'Що здати',
-    },
-    {
-      type: 'p',
-      text: '`work/09-capstone/`: схема, reproducibility-README, зведена таблиця, план, слайди.',
-    },
-    {
-      type: 'h2',
-      id: 'success',
-      num: '06',
-      text: 'Критерії успіху',
-    },
-    {
-      type: 'ul',
-      items: [
-        'Інша людина може повторити ваш результат за README.',
-        'Кожне число в таблиці має джерело (прогін або файл).',
+        ...baseSuccess.items,
+        'Розумієте, навіщо трекеру стабільний id і як він впливає на підрахунок.',
       ],
     },
   ],
