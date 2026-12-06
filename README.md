@@ -10,6 +10,7 @@ computer-vision/
 ├── technologies.md        # перелік технологій і програма курсу
 ├── applied-lessons.md     # прикладні (практичні) заняття курсу
 ├── dissertation-course-analysis.md  # порівняння курсу з дисертацією
+├── personal-course/       # 9 занять під дисертацію (тека: theory.md + practice.md)
 └── technologies/          # детальний розбір кожної технології
     ├── README.md          # індекс усіх розборів
     ├── 01-python.md
