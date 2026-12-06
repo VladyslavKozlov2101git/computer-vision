@@ -9,6 +9,7 @@ computer-vision/
 ├── README.md              # цей файл
 ├── technologies.md        # перелік технологій і програма курсу
 ├── applied-lessons.md     # прикладні (практичні) заняття курсу
+├── dissertation-course-analysis.md  # порівняння курсу з дисертацією
 └── technologies/          # детальний розбір кожної технології
     ├── README.md          # індекс усіх розборів
     ├── 01-python.md
