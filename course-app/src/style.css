@@ -1020,6 +1020,46 @@ h3 {
 
 /* ---------- Table ---------- */
 
+.figure {
+  margin: 1.8em 0;
+  padding: 18px 18px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.figure__art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.figure__caption {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* палітра схем: c-* задає --c (лінія) і --cs (заливка) */
+.figure .c-k { --c: var(--ink-soft); --cs: var(--surface-soft); }
+.figure .c-a { --c: var(--teal); --cs: var(--teal-soft); }
+.figure .c-m { --c: var(--amber); --cs: var(--amber-soft); }
+.figure .c-d { --c: var(--danger); --cs: #f6e1dc; }
+.figure .c-g { --c: var(--line-strong); --cs: var(--surface-soft); }
+.figure .sh { fill: var(--cs); stroke: var(--c); stroke-width: 1.5; }
+.figure .ln { fill: none; stroke: var(--c); stroke-width: 2; }
+.figure .hd { fill: var(--c); }
+.figure text { fill: var(--ink); font-family: var(--font-body); font-size: 14px; }
+.figure text.sm { fill: var(--ink-soft); font-size: 12.5px; }
+.figure text.b { font-weight: 700; }
+.figure text.mono { font-family: var(--font-mono); font-size: 12.5px; }
+.figure text.c { fill: var(--c); }
+.figure text.halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+
 .table-wrap {
   margin: 1.5em 0;
   overflow-x: auto;

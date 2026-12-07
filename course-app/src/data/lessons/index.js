@@ -10,6 +10,7 @@ import lesson09 from './lesson-09.js'
 import lesson10 from './lesson-10.js'
 import lesson11 from './lesson-11.js'
 import lesson12 from './lesson-12.js'
+import { figures } from '../figures.js'
 
 const rawLessons = [
   lesson01,
@@ -35,10 +36,23 @@ function withSectionNumbers(blocks) {
   )
 }
 
+// схема стає останнім блоком своєї секції (перед наступним h2)
+function withFigures(blocks, slug) {
+  const out = [...blocks]
+  for (const { lesson, after, svg, caption } of figures) {
+    if (lesson !== slug) continue
+    const start = out.findIndex((b) => b.type === 'h2' && b.id === after)
+    if (start < 0) throw new Error(`figure: no section "${after}" in ${slug}`)
+    const next = out.findIndex((b, i) => i > start && b.type === 'h2')
+    out.splice(next < 0 ? out.length : next, 0, { type: 'figure', svg, caption })
+  }
+  return out
+}
+
 function normalizeLesson(lesson) {
   return {
     ...lesson,
-    theory: withSectionNumbers(lesson.theory),
+    theory: withSectionNumbers(withFigures(lesson.theory, lesson.slug)),
     practice: withSectionNumbers(lesson.practice),
   }
 }

@@ -66,5 +66,11 @@ defineProps({
     </table>
   </div>
 
+  <figure v-else-if="block.type === 'figure'" class="figure">
+    <!-- svg — статичний рядок із data/figures.js, не користувацький ввід -->
+    <div class="figure__art" role="img" :aria-label="block.caption" v-html="block.svg" />
+    <figcaption class="figure__caption"><RichText :text="block.caption" /></figcaption>
+  </figure>
+
   <div v-else-if="block.type === 'divider'" class="rule-divider" />
 </template>
