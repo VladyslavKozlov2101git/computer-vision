@@ -222,6 +222,52 @@ function cannyFig() {
   return svg(135, o)
 }
 
+// Sobel + поріг проти Canny: два конвеєри й товщина краю на одному профілі яскравості.
+// Профіль — розмита сходинка; Sobel = центральна різниця; Canny лишає лише локальний максимум (NMS).
+function sobelVsCannyFig() {
+  const n = 15
+  const I = Array.from({ length: n }, (_, i) => 200 / (1 + Math.exp(-(i - 7) / 1.6)))
+  const g = I.map((_, i) => Math.abs((I[Math.min(i + 1, n - 1)] - I[Math.max(i - 1, 0)]) / 2))
+  const gmax = Math.max(...g)
+  const thr = 0.35 * gmax
+  const top = g.indexOf(gmax)
+  const sobelKeep = g.map((v) => v > thr)
+  const kept = sobelKeep.filter(Boolean).length
+
+  let o = T(20, 22, 'Sobel', 'b', 'start') + flow(8, 42, [
+    ['Gray', 'g'],
+    ['Gx, Gy\n(ядра 3×3)', 'k'],
+    ['сила краю\n√(Gx² + Gy²)', 'k'],
+    ['Один\nпоріг', 'k'],
+  ], { x: 100, w: 600, gap: 22 })
+  o += T(20, 82, 'Canny', 'b', 'start') + flow(68, 42, [
+    ['Gray', 'g'],
+    ['Gaussian\nblur', 'k'],
+    ['Sobel\nGx, Gy', 'k'],
+    ['NMS', 'a'],
+    ['Гістерезис\nlow / high', 'a'],
+  ], { x: 100, w: 600, gap: 22 })
+
+  const base = 250, hs = 80 / gmax, bw = 20
+  const chart = (x0, keepFn, title, cap) => {
+    let c = T(x0 + (n * bw) / 2, 134, title, 'b')
+    g.forEach((v, i) => {
+      const h = v * hs
+      const on = keepFn(i)
+      c += `<rect x="${x0 + i * bw + 1}" y="${(base - h).toFixed(1)}" width="${bw - 2}" height="${h.toFixed(1)}" class="sh c-${on ? 'a' : 'k'}" stroke-width="0.6" ${on ? '' : 'opacity="0.45"'}/>`
+    })
+    c += `<line x1="${x0}" y1="${base}" x2="${x0 + n * bw}" y2="${base}" class="ln c-k"/>`
+    c += T(x0 + (n * bw) / 2, base + 22, cap, 'sm')
+    return c
+  }
+  o += chart(30, (i) => sobelKeep[i], 'Sobel + поріг', `краєм стали ${kept} піксел${kept < 5 ? 'і' : 'ів'} поспіль: товстий край`)
+  o += chart(390, (i) => i === top, 'Canny (після NMS)', 'краєм лишився 1 піксель: тонка лінія')
+  const ty = base - thr * hs
+  o += `<line x1="30" y1="${ty.toFixed(1)}" x2="${30 + n * bw}" y2="${ty.toFixed(1)}" class="ln c-m" stroke-dasharray="5 4"/>`
+  o += T(30 + n * bw, ty - 8, 'поріг', 'sm', 'end')
+  return svg(300, o)
+}
+
 function morphologyFig() {
   const src = [
     '.........',
@@ -815,6 +861,7 @@ export const figures = [
   { lesson: 'images-filtering', after: 'histogram', svg: histogramFig(), caption: 'Розтяг контрасту p2–p98: вузький темний «горб» гістограми розтягується на весь діапазон 0–255.' },
   { lesson: 'images-filtering', after: 'convolution', svg: convolutionFig(), caption: 'Згортка: ядро 3×3 ковзає по входу; у кожній позиції — поелементний добуток і сума. Числа пораховано для ядра «країв» із коду вище.' },
   { lesson: 'edges-contours', after: 'canny', svg: cannyFig(), caption: 'Canny — це не один фільтр, а конвеєр із чотирьох кроків.' },
+  { lesson: 'edges-contours', after: 'canny', svg: sobelVsCannyFig(), caption: 'Sobel + поріг дає товстий край у кілька пікселів, а Canny після придушення не-максимумів (NMS) лишає лінію в 1 піксель. Профіль — розмита сходинка яскравості, значення пораховано в коді схеми.' },
   { lesson: 'edges-contours', after: 'morphology', svg: morphologyFig(), caption: 'Морфологія з ядром 3×3 на одній масці. Результати пораховано тими самими операціями, що й cv2.erode / cv2.dilate.' },
   { lesson: 'neural-nets-from-zero', after: 'neuron', svg: neuronFig(), caption: 'Нейрон із коду вище: зважена сума ознак плитки + зсув, потім sigmoid дає ймовірність.' },
   { lesson: 'neural-nets-from-zero', after: 'gradient-descent', svg: gradientFig(), caption: 'Градієнтний спуск: кожен крок рухає вагу проти градієнта. Learning rate задає довжину кроку.' },
