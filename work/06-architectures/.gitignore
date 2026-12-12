@@ -1,0 +1,7 @@
+data/
+out/
+runs/
+*.pt
+
+.ipynb_checkpoints/
+*.ipynb_checkpoints

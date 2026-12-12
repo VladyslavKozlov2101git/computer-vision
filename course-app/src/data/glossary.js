@@ -1444,6 +1444,7 @@ const EXTRA_LESSONS = {
   sam: [9],
   polygon: [9],
   params: [4, 5],
+  inference: [5],
   'data-drift': [10],
   'active-learning': [10],
   monitoring: [10],

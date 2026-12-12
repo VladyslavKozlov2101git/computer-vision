@@ -67,3 +67,5 @@ python predict.py --source data/clip.mp4 --model yolo26n.pt --conf 0.25
 - `crater_exp.pt` (imgsz=1024): 7 / 8 / 3 / 1 / 2 детекції на crater-плитках
   і 2 / 0 / 0 на фонах; інференс ~2.5–3.2 с на CPU. Рамки справжні, але
   є хибні на тінях — це і є привід для валідації та fine-tuning.
+- ручний підрахунок на 8 плитках: 27 вирв, 21 TP, 2 FP, 6 FN →
+  precision ≈ 0.913, recall ≈ 0.778, F1 ≈ 0.840 (`out/manual_metrics.csv`).
