@@ -590,7 +590,7 @@ const legacyGlossary = [
   {
     id: 'pr-curve',
     code: 'GLS-42',
-    term: 'PR-крива',
+    term: 'PR curve',
     uk: 'Крива precision-recall',
     aliases: ['pr curve', 'precision-recall'],
     category: 'metrics',
@@ -993,15 +993,25 @@ const legacyGlossary = [
   {
     id: 'params',
     code: 'GLS-73',
-    term: 'Params',
+    term: 'Parameters',
     uk: 'Кількість параметрів',
-    aliases: ['params', 'parameters', 'параметри'],
+    aliases: [
+      'params',
+      'parameters',
+      'parameter count',
+      'trainable parameters',
+      'параметри',
+      'кількість параметрів',
+      'треновані параметри',
+      'numel',
+    ],
     category: 'metrics',
-    lessons: [5],
-    short: 'Скільки ваг у моделі; разом із розміром показує ціну деплою.',
+    lessons: [1],
+    short:
+      'Скільки чисел модель підбирає під час навчання; визначає ємність, пам’ять і ціну деплою.',
     definition:
-      'Params рахують у мільйонах. Більше параметрів зазвичай означає більше пам’яті й обчислень, але не завжди більше mAP. Для edge важливі params, розмір файлу й latency разом.',
-    related: ['benchmark', 'edge-ai'],
+      'Параметри — це числа, які модель підбирає під час навчання: ваги згорткових і повнозв’язних шарів, bias та γ/β у BatchNorm. Активації, pooling і гіперпараметри (lr, batch_size) не рахуються. Для Conv2d кількість = (k·k·C_in + 1)·C_out, для Linear = (in + 1)·out. TinyCNN із заняття 3 має 70 626 параметрів, з них 65 538 (93 %) — у fc; ResNet18 — 11 177 538. Total — усі параметри, trainable — лише ті, що мають requires_grad: у freeze вчиться голова (1 026), після unfreeze layer4 — близько 8,39 млн (75 %). Один float32-параметр = 4 байти, тому 11,18 млн ≈ 44,7 МБ; під час тренування з градієнтами й Adam потрібно приблизно втричі більше пам’яті. Більше параметрів означає більшу ємність, але не гарантує якість: потрібні дані, регулярізація й чесна валідація. Кількість параметрів не дорівнює FLOPs чи швидкості.',
+    related: ['cnn', 'overfitting', 'state-dict', 'checkpoint', 'hyperparameters', 'benchmark'],
   },
   {
     id: 'pareto-front',
@@ -1433,6 +1443,7 @@ const EXTRA_LESSONS = {
   mask: [9],
   sam: [9],
   polygon: [9],
+  params: [4, 5],
   'data-drift': [10],
   'active-learning': [10],
   monitoring: [10],
@@ -1475,4 +1486,14 @@ export function getTermsByCategory(categoryId) {
 
 export function getRelated(entry) {
   return (entry.related || []).map((id) => glossaryById[id]).filter(Boolean)
+}
+
+// Українська назва з оригінальним англійським терміном: «Згорткова нейромережа (CNN)».
+export function termLabel(entry) {
+  if (!entry) return ''
+  const uk = entry.uk || ''
+  const en = entry.term || ''
+  if (!en || en === uk) return uk || en
+  if (!uk) return en
+  return `${uk} (${en})`
 }

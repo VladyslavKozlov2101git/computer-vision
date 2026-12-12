@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { glossaryById } from '../data/glossary'
+import { glossaryById, termLabel } from '../data/glossary'
 import { useUi } from '../composables/useUi'
 
 const props = defineProps({
@@ -13,7 +13,7 @@ const show = ref(false)
 
 const entry = computed(() => glossaryById[props.id])
 const display = computed(
-  () => props.label || entry.value?.uk || entry.value?.term || props.id,
+  () => props.label || termLabel(entry.value) || props.id,
 )
 
 function handleClick() {

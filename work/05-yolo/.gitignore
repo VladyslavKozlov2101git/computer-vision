@@ -1,0 +1,9 @@
+# дані, результати й ваги
+data/
+out/
+runs/
+*.pt
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints

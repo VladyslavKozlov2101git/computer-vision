@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { categories, getRelated, glossary, glossaryById } from '../data/glossary'
+import { categories, getRelated, glossary, glossaryById, termLabel } from '../data/glossary'
 import { lessons } from '../data/lessons'
 import { useUi } from '../composables/useUi'
 
@@ -199,7 +199,7 @@ onMounted(() => {
                     class="chip chip--button"
                     @click="openGloss(related.id)"
                   >
-                    {{ related.uk }}
+                    {{ termLabel(related) }}
                   </button>
                 </div>
               </div>

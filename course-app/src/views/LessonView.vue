@@ -3,11 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ContentBlock from '../components/ContentBlock.vue'
 import { getLesson, lessons } from '../data/lessons'
-import { glossary, glossaryById } from '../data/glossary'
+import { glossary, glossaryById, termLabel } from '../data/glossary'
 import { useUi } from '../composables/useUi'
+import { useProgress } from '../composables/useProgress'
 
 const route = useRoute()
 const { openGloss } = useUi()
+const { isDone, toggleDone } = useProgress()
 
 const activeTab = ref('theory')
 const activeSection = ref('')
@@ -143,6 +145,24 @@ onBeforeUnmount(() => {
           :storage-key="`${lesson.slug}:${activeTab}`"
         />
 
+        <div class="lesson-status" :class="{ 'lesson-status--done': isDone(lesson.slug) }">
+          <div class="lesson-status__copy">
+            <span class="aside-label">Статус заняття</span>
+            <p v-if="isDone(lesson.slug)">
+              Заняття позначене як пройдене — воно враховане в прогресі курсу.
+            </p>
+            <p v-else>Завершили теорію та практику? Позначте заняття пройденим.</p>
+          </div>
+          <button
+            type="button"
+            class="button"
+            :class="isDone(lesson.slug) ? 'button--ghost' : 'button--primary'"
+            @click="toggleDone(lesson.slug)"
+          >
+            {{ isDone(lesson.slug) ? 'Скасувати позначку' : 'Позначити пройденим' }}
+          </button>
+        </div>
+
         <nav v-if="prevLesson || nextLesson" class="lesson-pager" aria-label="Навігація заняттями">
           <RouterLink
             v-if="prevLesson"
@@ -192,7 +212,7 @@ onBeforeUnmount(() => {
               class="chip chip--button"
               @click="openGloss(term.id)"
             >
-              {{ term.uk }}
+              {{ termLabel(term) }}
             </button>
           </div>
           <RouterLink to="/glossary" class="aside-link">

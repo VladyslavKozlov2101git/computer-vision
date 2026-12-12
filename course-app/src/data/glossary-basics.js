@@ -701,4 +701,23 @@ export const basicGlossary = [
       'Коли центр рамки зі стабільним `id` перетинає лінію, лічильник збільшується на 1. Важливо не рахувати той самий id двічі.',
     related: ['tracking', 'video-inference'],
   },
+  {
+    id: 'tile-classification',
+    code: 'GLS-158',
+    term: 'Tile classification',
+    uk: 'Класифікація плиток',
+    aliases: [
+      'tile classification',
+      'tile classifier',
+      'класифікація плиток',
+      'класифікація тайлів',
+      'класифікація фрагментів',
+    ],
+    category: 'classic',
+    lessons: [3, 4],
+    short: 'Передбачення одного класу для кожної плитки: «вирва / фон».',
+    definition:
+      'Класифікатор отримує плитку (тайл) і повертає клас або ймовірність: наприклад, «вирва» чи «фон». Він не каже, де саме об’єкт і скільки їх — для цього потрібна детекція або сегментація. У занятті 3 цю задачу розв’язує TinyCNN, у занятті 4 — ResNet18 із transfer learning. Важливо, щоб плитки для train та inference нарізалися однаково: центровані кропи навколо bbox і повні тайли дають різний domain gap, навіть якщо це ті самі знімки.',
+    related: ['classification', 'tile', 'tiling', 'transfer-learning', 'domain-gap', 'detection'],
+  },
 ]

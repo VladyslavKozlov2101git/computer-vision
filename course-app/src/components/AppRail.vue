@@ -1,15 +1,13 @@
 <script setup>
-import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { roadmap } from '../data/lessons'
 import { glossary } from '../data/glossary'
 import { useUi } from '../composables/useUi'
+import { useProgress } from '../composables/useProgress'
 
 const route = useRoute()
 const { state, closeNav } = useUi()
-
-const readyCount = computed(() => roadmap.filter((item) => item.available).length)
-const progressPercent = computed(() => (readyCount.value / roadmap.length) * 100)
+const { completedCount, totalCount, percent, isDone } = useProgress()
 
 function isLessonActive(slug) {
   return route.name === 'lesson' && route.params.slug === slug
@@ -54,7 +52,10 @@ function isLessonActive(slug) {
           v-if="item.available"
           :to="`/lesson/${item.slug}`"
           class="rail__item"
-          :class="{ 'is-active': isLessonActive(item.slug) }"
+          :class="{
+            'is-active': isLessonActive(item.slug),
+            'is-done': isDone(item.slug),
+          }"
           @click="closeNav"
         >
           <span class="rail__num">{{ item.number }}</span>
@@ -91,11 +92,11 @@ function isLessonActive(slug) {
 
       <div class="rail__progress">
         <div class="rail__progress-head">
-          <span>Готово занять</span>
-          <span>{{ readyCount }} / {{ roadmap.length }}</span>
+          <span>Пройдено занять</span>
+          <span>{{ completedCount }} / {{ totalCount }}</span>
         </div>
         <div class="rail__progress-track">
-          <span class="rail__progress-fill" :style="{ width: `${progressPercent}%` }" />
+          <span class="rail__progress-fill" :style="{ width: `${percent}%` }" />
         </div>
       </div>
     </div>

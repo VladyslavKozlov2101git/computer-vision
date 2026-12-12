@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { categories, getRelated, glossaryById } from '../data/glossary'
+import { categories, getRelated, glossaryById, termLabel } from '../data/glossary'
 import { lessons } from '../data/lessons'
 import { useUi } from '../composables/useUi'
 
@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
                   class="chip chip--button"
                   @click="openGloss(item.id)"
                 >
-                  {{ item.uk }}
+                  {{ termLabel(item) }}
                 </button>
               </div>
             </div>

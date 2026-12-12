@@ -197,7 +197,9 @@ export default {
       type: 'ul',
       items: [
         '`pip install ultralytics`.',
-        '2–3 {{tile}} з вирвами, 1–2 фонові й коротке відео (або послідовність кадрів).',
+        'Стартовий ноутбук — `work/05-yolo/lesson-05-starter.ipynb`: у теці вже є 5 crater + 3 background, `data/clip.mp4` і скрипти `predict.py` / `make_clip.py`.',
+        'Ваги `yolo26n/s/m` і `yolov8s-worldv2` завантажуються автоматично при першому запуску.',
+        'GPU бажано, але на CPU інференс кількох плиток займає секунди.',
       ],
     },
     {
@@ -262,7 +264,29 @@ r[0].save("world.jpg")`,
     },
     {
       type: 'h3',
-      text: '5. Порахуйте вручну',
+      text: '5. Порівняйте з донавченим детектором',
+    },
+    {
+      type: 'p',
+      text: 'У `work/05-yolo/crater_exp.pt` лежить готовий YOLO-детектор вирв (клас `Kupiansk_Craters`). Проженіть його на тих самих плитках — він справді малює {{bbox}}, але на тінях можливі хибні спрацювання.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `from ultralytics import YOLO
+
+m = YOLO("crater_exp.pt")
+r = m("data/images/crater_01.png", conf=0.25, imgsz=1024)
+print(r[0].boxes.xyxy, r[0].boxes.conf)
+r[0].save("overlay_crater_exp.jpg")`,
+    },
+    {
+      type: 'p',
+      text: 'Порівняйте кількість детекцій на crater- і background-плитках. Це вже не zero-shot: модель навчена на вашому домені, але її precision/recall треба міряти на валідації, а не на 8 плитках.',
+    },
+    {
+      type: 'h3',
+      text: '6. Порахуйте вручну',
     },
     {
       type: 'p',
@@ -290,6 +314,7 @@ r[0].save("world.jpg")`,
         'Порівняно n/s/m за детекціями й часом.',
         'Запущено predict на відео.',
         'Спробувано YOLO-World із текстовим запитом.',
+        'Запущено `crater_exp.pt` і збережено overlay з рамками.',
         'Пораховано вручну на 3–5 вікнах.',
         'Заповнено таблицю.',
       ],

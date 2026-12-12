@@ -1,0 +1,7 @@
+# дані та результати практики
+data/
+out/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints

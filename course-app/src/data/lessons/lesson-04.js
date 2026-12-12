@@ -21,7 +21,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'Для вашої задачі це проміжний крок: спершу навчитися розрізняти плитку з вирвою і фон, а вже потім переходити до {{bbox}} й YOLO. {{transfer-learning}} дає сильний старт навіть на малих даних.',
+      text: 'Для вашої задачі це проміжний крок: {{tile-classification}} — навчитися розрізняти плитку з вирвою і фон, а вже потім переходити до {{bbox}} й YOLO. {{transfer-learning}} дає сильний старт навіть на малих даних.',
     },
     {
       type: 'callout',
@@ -100,6 +100,12 @@ export default {
     {
       type: 'p',
       text: 'Для вирв важлива {{recall}}: пропущена вирва — це помилка в підрахунку. Але якщо модель знаходить усе підряд, {{precision}} падає, і з’являються хибні на текстурах.',
+    },
+    {
+      type: 'callout',
+      tone: 'note',
+      title: 'Тут ще немає рамок',
+      text: 'Класифікатор повертає лише клас і ймовірність для всієї плитки — координат вирв у нього немає. Рамки ({{bbox}}) з’являться в занятті 5: у `work/05-yolo` вже є predict, overlay і донавчений `crater_exp.pt`, який обводить реальні вирви.',
     },
     {
       type: 'h2',
@@ -193,7 +199,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'Донавчити ResNet18 розрізняти плитки `crater/` і `background/`, порівняти freeze та unfreeze і порахувати метрики.',
+      text: 'Мета — {{tile-classification}}: донавчити ResNet18 розрізняти плитки `crater/` і `background/`, порівняти freeze та unfreeze і порахувати метрики.',
     },
     {
       type: 'h2',
@@ -205,6 +211,8 @@ export default {
       items: [
         '`torch`, `torchvision`, `matplotlib`, `pillow`.',
         '200–300 {{tile}} у `data/tiles/crater/` і `data/tiles/background/`.',
+        'Стартовий ноутбук — `work/04-transfer/lesson-04-starter.ipynb`. Якщо власних плиток ще немає, він згенерує 150 + 150 синтетичних (seed = 42), а справжні 10 плиток із занять 01–02 використає для перевірки {{domain-gap}}.',
+        'Є YOLO-експорт із Roboflow? Сконвертуйте його в класифікаційні плитки: `python import_roboflow.py --src <export.zip>` — ноутбук автоматично перейде на реальні дані з split-ами train/valid/test.',
         'GPU бажано, але маленький ResNet18 тренується й на CPU.',
       ],
     },

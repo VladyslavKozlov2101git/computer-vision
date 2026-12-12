@@ -1,10 +1,10 @@
 <script setup>
-import { computed } from 'vue'
 import RichText from '../components/RichText.vue'
 import { lessons, roadmap } from '../data/lessons'
 import { glossary } from '../data/glossary'
+import { useProgress } from '../composables/useProgress'
 
-const readyCount = computed(() => roadmap.filter((item) => item.available).length)
+const { completedCount, isDone } = useProgress()
 
 function lessonTime(number) {
   return lessons.find((lesson) => lesson.number === number)?.time
@@ -39,8 +39,8 @@ function lessonTime(number) {
             <dd>{{ roadmap.length }}</dd>
           </div>
           <div class="home-stats__item">
-            <dt>Готово</dt>
-            <dd>{{ readyCount }}</dd>
+            <dt>Пройдено</dt>
+            <dd>{{ completedCount }}</dd>
           </div>
           <div class="home-stats__item">
             <dt>Термінів</dt>
@@ -110,7 +110,12 @@ function lessonTime(number) {
           >
             <div class="lesson-card__top">
               <span class="lesson-card__num">{{ item.number }}</span>
-              <span class="lesson-card__badge">готово</span>
+              <span
+                class="lesson-card__badge"
+                :class="{ 'lesson-card__badge--done': isDone(item.slug) }"
+              >
+                {{ isDone(item.slug) ? 'пройдено' : 'доступно' }}
+              </span>
             </div>
             <h3 class="lesson-card__title">{{ item.title }}</h3>
             <p class="lesson-card__note">{{ item.note }}</p>
