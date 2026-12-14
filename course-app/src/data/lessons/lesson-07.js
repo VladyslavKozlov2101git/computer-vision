@@ -8,7 +8,7 @@ export default {
   source: 'Beetroot Academy, заняття 7 · personal-course/02',
   tags: ['Roboflow', 'CVAT', 'formats'],
   result:
-    'Власний розмічений датасет у YOLO-форматі + grouped split і manifest, готові до тренування.',
+    'Аудит реального датасету вирв: дисбаланс, шум, витік між split + grouped split і COCO-експорт, готові до тренування.',
   theory: [
     {
       type: 'h2',
@@ -21,13 +21,13 @@ export default {
     },
     {
       type: 'p',
-      text: 'Це і є {{data-centric}}: якість даних і розмітки часто важить більше за вибір моделі. Заняття систематизує збір, {{annotation}}, формати й чесний split.',
+      text: 'Це і є {{data-centric}}: якість даних і розмітки часто важить більше за вибір моделі. Заняття систематизує збір, {{annotation}}, формати й чесний split — і перевіряє все це на **реальному** експорті Roboflow, на якому вчились моделі занять 04–06.',
     },
     {
       type: 'callout',
       tone: 'goal',
       title: 'Результат заняття',
-      text: 'Власний {{dataset}} у {{yolo-format}} + {{grouped-split}} за полями/датами + {{manifest}} і короткий звіт про {{imbalance}} та шум.',
+      text: 'Аудит {{dataset}}: {{manifest}}, {{imbalance}} за кількістю й масштабом, шум, {{data-leakage}} між split. Потім {{grouped-split}} без перекриттів, експорт у {{coco-format}} і письмові правила розмітки.',
     },
     {
       type: 'h2',
@@ -42,8 +42,38 @@ export default {
       type: 'ul',
       items: [
         '**{{annotation}}** — рамки, класи, маски й правила, за якими їх ставлять.',
-        '**{{imbalance}}** — фону зазвичай набагато більше, ніж вирв. Це впливає на {{precision}} і {{recall}}.',
+        '**{{imbalance}}** — фону зазвичай набагато більше, ніж вирв. Це впливає на {{precision}} і {{recall}}. Але дисбаланс буває не лише класів: **серій зйомки** і **масштабу** об’єктів.',
         '**Шум** — неправильні або суперечливі мітки. Лікування: перехресна перевірка й чіткі правила.',
+      ],
+    },
+    {
+      type: 'h2',
+      id: 'case',
+      text: 'Кейс: що всередині експорту Kupiansk_Craters v16',
+    },
+    {
+      type: 'p',
+      text: 'Експорт виглядає однорідним: 751 зображення, 5041 рамка, один клас. Аудит (`work/07-data/audit.py`) показує сім різних серій зйомки:',
+    },
+    {
+      type: 'table',
+      head: ['Серія', 'Зображень', 'Рамок', 'Рамок/кадр', 'Типовий кадр'],
+      rows: [
+        ['скріншоти QGIS 28.04', '346 (46 %)', '833 (17 %)', '2.4', '~400–850 px'],
+        ['`loc`', '159 (21 %)', '944 (19 %)', '5.9', '5003×2509'],
+        ['`location`', '101 (13 %)', '**2579 (51 %)**', '25.5', '4225×2509'],
+        ['`Screenshot`', '99 (13 %)', '298 (6 %)', '3.0', '~800×250'],
+        ['плитки YES, перекриття 83 %', '15', '365', '24.3', '640×640'],
+        ['часові негативи 2022', '15', '0', '—', '640×640'],
+        ['поверхневі негативи', '16', '**22**', '1.4', '640×640'],
+      ],
+    },
+    {
+      type: 'ul',
+      items: [
+        '**Дисбаланс серій:** 13 % зображень (`location`) несуть половину всіх рамок. Метрика сильно залежить від того, куди потрапить ця серія.',
+        '**Дисбаланс масштабу:** після ресайзу до `imgsz=640` медіанна вирва — 14 px, а **17 % вирв < 8 px** — і 827 із цих 855 рамок у `location`. Для них правильна відповідь — тайлінг до тренування ({{small-objects}}, заняття 06).',
+        '**Шум відбору:** 7 із 16 «поверхневих негативів» мають розмічені вирви — і на знімках вони справді є. Розмітка правильна; неправильний сам відбір негативів.',
       ],
     },
     {
@@ -62,6 +92,7 @@ export default {
         ['Старт', 'швидко, у браузері', 'потрібен сервер або хмара'],
         ['Формати', 'YOLO, COCO, VOC, TFRecord', 'YOLO, COCO, VOC, masks'],
         ['Відео/трекінг', 'обмежено', 'сильна сторона'],
+        ['Split', 'випадковий по зображеннях', 'ручний, через підзадачі'],
         ['Ваш кейс', 'основна розмітка плиток', 'полігони, маски, перевірка'],
       ],
     },
@@ -74,15 +105,15 @@ export default {
       type: 'ul',
       items: [
         '**{{yolo-format}}** — `images/` + `labels/`, один `.txt` на зображення: `class cx cy w h` у частках 0–1.',
-        '**{{coco-format}}** — один JSON із `images`, `annotations`, `categories`; зручний для аналізу й конвертацій.',
-        '**{{pascal-voc}}** — XML на кожне зображення з `xmin/ymin/xmax/ymax`.',
+        '**{{coco-format}}** — один JSON із `images`, `annotations`, `categories`; `bbox = [xmin, ymin, w, h]` у пікселях. Зручний для аналізу й конвертацій.',
+        '**{{pascal-voc}}** — XML на кожне зображення з `xmin/ymin/xmax/ymax` у пікселях.',
       ],
     },
     {
       type: 'callout',
       tone: 'note',
       title: 'Не змішуйте координати',
-      text: 'YOLO зберігає центр і розміри у **частках** від ширини/висоти, COCO — абсолютні пікселі `xmin/ymin/width/height`. Помилка тут дає рамки в неправильному місці.',
+      text: 'YOLO зберігає центр і розміри у **частках** від ширини/висоти, COCO — абсолютні пікселі. Для конвертації потрібен справжній розмір **кожного** кадру: в експорті є 640×640, 4225×2509 і 5003×2509. Константа `W = H = 640` стягує всі рамки кадру 5003×2509 у лівий верхній кут.',
     },
     {
       type: 'h2',
@@ -91,11 +122,33 @@ export default {
     },
     {
       type: 'p',
-      text: 'Якщо плитки перекриваються на 83 % або це той самий клаптик у різні дати, випадковий split закидає «близнюків» у train і test. Це {{data-leakage}}, і {{map}} стає оптимістичним.',
+      text: 'Якщо плитки перекриваються на 83 % або це той самий клаптик у різні дати, випадковий split закидає «близнюків» у train і test. Це {{data-leakage}}, і {{map}} стає оптимістичним: модель «впізнає» ділянку, а не узагальнює.',
     },
     {
       type: 'p',
-      text: 'Лікування — {{grouped-split}} за полем, датою або географічним блоком. Усі плитки одного поля потрапляють лише в train або лише в test.',
+      text: 'Roboflow ділить **зображення**, а не місцевість. В експорті v16 **13 зі 113 valid і 7 із 75 test** зображень показують ту саму ділянку, що й train. Наприклад, `location_14` (train) і `location_5` (test) — майже той самий кадр із 17 і 16 вирвами.',
+    },
+    {
+      type: 'p',
+      text: 'Лікування — {{grouped-split}}: усі зображення однієї ділянки потрапляють лише в train або лише в test. Питання — **як знайти групу**, якщо поля «поле/дата» в даних немає.',
+    },
+    {
+      type: 'ul',
+      items: [
+        '**За іменем файлу** — не працює: 25 із 220 знайдених перекриттів — між різними серіями (`134_loc` ↔ `location_62`), часто з різних дат.',
+        '**За серією зйомки** — теж ні: такий split лишає 23 пари перекриття між train і valid, а valid стає однією серією з половиною рамок.',
+        '**За вмістом** — так: ключові точки ORB + RANSAC між усіма парами зображень. Пари з ≥ 25 узгодженими точками — ребра графа, компоненти зв’язності — групи. Плюс однакові координати в імені (2022-пари ↔ плитки 2026).',
+        '**За геоприв’язкою** — найкраще, якщо вона є (`.pgw`, GeoPackage): групою стає географічний блок.',
+      ],
+    },
+    {
+      type: 'table',
+      head: ['Розбиття', 'train', 'valid', 'test', 'Перетини'],
+      rows: [
+        ['Roboflow (випадкове)', '563 / 3672 рамки', '113 / 660', '75 / 709', '**20 зображень**'],
+        ['за серіями', '551 / 2164', '101 / 2579', '99 / 298', '**23 пари**'],
+        ['за групами перекриття', '563 / 4079', '113 / 564', '75 / 398', '**0**'],
+      ],
     },
     {
       type: 'h2',
@@ -104,7 +157,7 @@ export default {
     },
     {
       type: 'p',
-      text: '{{manifest}} — таблиця з `file`, `field`, `date`, `split`, `source`, `label`. Вона робить {{versioning}} датасету відтворюваним: видно, які плитки куди потрапили й чому.',
+      text: '{{manifest}} — таблиця з `file`, `split`, `series`, `group`, розміром кадру й кількістю рамок (у вашій роботі ще `field`, `date`, `source`). Вона робить {{versioning}} датасету відтворюваним: видно, які зображення куди потрапили й чому.',
     },
     {
       type: 'h2',
@@ -113,7 +166,11 @@ export default {
     },
     {
       type: 'p',
-      text: 'Правила мають бути письмовими: що вважаємо вирвою, чи включаємо тіні, як поводимось із частково видимими плямами. Перехресна анотація 20 % плиток показує узгодженість.',
+      text: 'Правила мають бути письмовими: що вважаємо вирвою, чи включаємо тіні й викид ґрунту, як поводимось із частково видимими й злитими вирвами, що робимо з «негативом», де знайшли вирву.',
+    },
+    {
+      type: 'p',
+      text: 'Перехресна анотація 20 % плиток показує узгодженість: рамки двох людей зіставляються за {{iou}} ≥ 0.5 і дають {{precision}}/{{recall}}/{{f1}} між анотаторами. Якщо люди між собою згодні на F1 0.8, то різниця моделей у кілька пунктів mAP вище цього рівня — значною мірою шум розмітки.',
     },
     {
       type: 'h2',
@@ -124,7 +181,7 @@ export default {
       type: 'callout',
       tone: 'idea',
       title: 'Підручник для учня',
-      text: 'Модель — це учень, а {{dataset}} — підручник. Якщо в підручнику половина відповідей неправильна або всі задачі однакові, учень вивчить неправильне. {{data-centric}} — це перевірити підручник **до** іспиту.',
+      text: 'Модель — це учень, а {{dataset}} — підручник. Якщо в підручнику половина відповідей неправильна або всі задачі однакові, учень вивчить неправильне. А якщо на іспиті ті самі задачі, що й у підручнику, — оцінка буде відмінна, але нічого не скаже. {{data-centric}} — це перевірити підручник і іспит **до** іспиту.',
     },
     {
       type: 'h2',
@@ -136,23 +193,31 @@ export default {
       items: [
         {
           q: 'Чому data-centric важливий для вирв?',
-          a: 'Даних мало й вони дисбалансовані; шум і {{data-leakage}} можуть завищити метрики сильніше, ніж впливає вибір моделі.',
+          a: 'Даних мало, вони дисбалансовані за серіями й масштабом; шум і {{data-leakage}} можуть завищити метрики сильніше, ніж впливає вибір моделі.',
         },
         {
           q: 'Чим YOLO-формат відрізняється від COCO?',
-          a: '{{yolo-format}} — окремі `.txt` із нормалізованими `cx cy w h`; {{coco-format}} — один JSON з абсолютними координатами й категоріями.',
+          a: '{{yolo-format}} — окремі `.txt` із нормалізованими `cx cy w h`; {{coco-format}} — один JSON з абсолютними `xmin ymin w h` і категоріями. Для конвертації потрібен розмір кожного кадру.',
         },
         {
           q: 'Що таке grouped split?',
-          a: 'Поділ за полем/датою/блоком, щоб плитки одного джерела не потрапили одночасно в train і test.',
+          a: 'Поділ за полем/датою/ділянкою, щоб зображення одного місця не потрапили одночасно в train і test.',
+        },
+        {
+          q: 'Чому split за серіями зйомки не прибрав витік у кейсі?',
+          a: 'Різні серії знімали ту саму місцевість: 25 із 220 перекриттів — між серіями. Групу визначає ділянка землі, а не джерело чи ім’я файлу.',
+        },
+        {
+          q: 'Звідки 17 % вирв < 8 px, якщо в оригіналі медіана 59 px?',
+          a: 'Кадри 4225×2509 стискаються до 640 у 6.6 раза. Розмір об’єкта треба міряти в пікселях **на вході мережі**, а не в оригіналі.',
         },
         {
           q: 'Навіщо manifest?',
-          a: 'Щоб зафіксувати походження, split і версію кожної плитки й відтворити експеримент.',
+          a: 'Щоб зафіксувати походження, групу, split і версію кожного зображення й відтворити експеримент.',
         },
         {
           q: 'Як перевірити якість розмітки?',
-          a: 'Письмові правила, перехресна анотація частини плиток і аналіз суперечливих випадків.',
+          a: 'Письмові правила, перехресна анотація частини плиток з P/R/F1 між анотаторами, перевірка «негативів» на вміст.',
         },
       ],
     },
@@ -167,6 +232,8 @@ export default {
         'Roboflow Docs — [docs.roboflow.com](https://docs.roboflow.com/).',
         'CVAT — [cvat.ai](https://www.cvat.ai/).',
         'Ultralytics Dataset formats — [docs.ultralytics.com](https://docs.ultralytics.com/datasets/).',
+        'COCO data format — [cocodataset.org](https://cocodataset.org/#format-data).',
+        'Kaufman et al. «Leakage in Data Mining», ACM TKDD, 2012.',
         'Beetroot Academy, заняття 7 «Дані для CV: збір і розмітка».',
       ],
     },
@@ -179,7 +246,7 @@ export default {
       type: 'callout',
       tone: 'note',
       title: 'Що здати',
-      text: '`work/07-data/`: {{dataset}} у {{yolo-format}}, `manifest.csv` із {{grouped-split}}, експорт у {{coco-format}} і короткий звіт про {{imbalance}}, шум і правила розмітки.',
+      text: '`work/07-data/`: `manifest_split.csv` із {{grouped-split}}, `data/grouped/data.yaml`, COCO JSON, `rules.md` і короткий звіт про {{imbalance}}, шум і {{data-leakage}}.',
     },
   ],
   practice: [
@@ -190,7 +257,7 @@ export default {
     },
     {
       type: 'p',
-      text: 'Зібрати або перевірити невеликий {{dataset}}, розмітити його за правилами, експортувати у два формати й зробити {{grouped-split}} без {{data-leakage}}.',
+      text: 'Провести аудит реального {{dataset}} вирв, знайти дисбаланс, шум і {{data-leakage}}, зробити {{grouped-split}} без перекриттів, експортувати в {{coco-format}} і записати правила розмітки.',
     },
     {
       type: 'h2',
@@ -200,9 +267,9 @@ export default {
     {
       type: 'ul',
       items: [
-        'Доступ до {{roboflow}} або {{cvat}}.',
-        '100–200 {{tile}} (вирви, фон, часові й поверхневі негативи).',
-        'Список полів/дат для {{grouped-split}}.',
+        'Експорт Roboflow із заняття 04: `work/04-transfer/data/roboflow_raw` (`train/valid/test`).',
+        'Робоча тека `work/07-data/`: `audit.py`, `grouped_split.py`, `yolo2coco.py`, `lesson-07-starter.ipynb`.',
+        'Для перехресної анотації — доступ до {{roboflow}} або {{cvat}}.',
       ],
     },
     {
@@ -212,108 +279,159 @@ export default {
     },
     {
       type: 'h3',
-      text: '1. Зберіть плитки',
-    },
-    {
-      type: 'p',
-      text: 'Складіть у теку `raw/` позитиви, фонові плитки й негативи. Одразу заведіть `manifest.csv` із полем, датою, сенсором і джерелом.',
-    },
-    {
-      type: 'h3',
-      text: '2. Розмітьте за правилами',
-    },
-    {
-      type: 'p',
-      text: 'У {{roboflow}} або {{cvat}} поставте рамки на вирви. Запишіть правила: що вважаємо межею, чи включаємо тінь, як позначаємо частково видимі плями. Перевірте 20 % плиток повторно.',
-    },
-    {
-      type: 'h3',
-      text: '3. Експорт у YOLO',
-    },
-    {
-      type: 'p',
-      text: 'Експорт дає структуру `images/train`, `images/val`, `labels/train`, `labels/val` і `data.yaml`. Перевірте, що кількість `.txt` збігається з кількістю зображень.',
+      text: '1. Аудит: manifest, label QA, перекриття',
     },
     {
       type: 'code',
-      lang: 'text',
-      code: `data/yolo/
-├── images/train/*.jpg
-├── images/val/*.jpg
-├── labels/train/*.txt
-├── labels/val/*.txt
-└── data.yaml`,
-    },
-    {
-      type: 'h3',
-      text: '4. Конвертація у COCO',
+      lang: 'powershell',
+      code: `cd work/07-data
+python audit.py          # ~2 хв на CPU`,
     },
     {
       type: 'p',
-      text: 'Roboflow може експортувати {{coco-format}} напряму. Якщо потрібна конвертація вручну, перетворіть нормалізовані координати YOLO в абсолютні пікселі: `xmin = (cx - w/2) * W`, `ymin = (cy - h/2) * H`.',
+      text: 'Скрипт пише `out/manifest.csv` (рядок на зображення), `out/label_issues.csv` (биті рядки, рамки за межами, крихітні, дублікати) і `out/overlaps.csv` — пари зображень з однією ділянкою землі.',
+    },
+    {
+      type: 'h3',
+      text: '2. Дисбаланс: серії й масштаб',
+    },
+    {
+      type: 'p',
+      text: 'Порахуйте частки зображень і рамок по серіях, потім **ефективний** розмір вирви — у пікселях на вході мережі, а не в оригіналі.',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `import json
-from pathlib import Path
-
-root = Path("data/yolo")
-out = {"images": [], "annotations": [], "categories": [{"id": 0, "name": "crater"}]}
-ann_id = 0
-for split in ["train", "val"]:
-    for img in (root / "images" / split).glob("*.jpg"):
-        W, H = 640, 640
-        out["images"].append({"id": len(out["images"]), "file_name": f"{split}/{img.name}",
-                              "width": W, "height": H})
-        txt = root / "labels" / split / (img.stem + ".txt")
-        if txt.exists():
-            for line in txt.read_text().splitlines():
-                cls, cx, cy, w, h = map(float, line.split())
-                out["annotations"].append({
-                    "id": ann_id, "image_id": len(out["images"]) - 1,
-                    "category_id": int(cls),
-                    "bbox": [(cx-w/2)*W, (cy-h/2)*H, w*W, h*H],
-                    "area": w*W*h*H, "iscrowd": 0})
-                ann_id += 1
-Path("coco.json").write_text(json.dumps(out, indent=2))`,
+      code: `IMGSZ = 640
+for r in manifest:
+    W, H = int(r["width"]), int(r["height"])
+    k = IMGSZ / max(W, H)                       # letterbox стискає довшу сторону
+    for _, cx, cy, bw, bh in yolo_boxes(r["split"], r["file"]):
+        eff[r["series"]].append(min(bw * W, bh * H) * k)`,
+    },
+    {
+      type: 'p',
+      text: 'Очікувано: медіана ~14 px, ~17 % вирв < 8 px, майже всі — у `location`. Запишіть, які серії варто різати на плитки до тренування.',
     },
     {
       type: 'h3',
-      text: '5. Grouped split і manifest',
+      text: '3. Якість розмітки й «негативи»',
+    },
+    {
+      type: 'p',
+      text: 'Формат і геометрія тут чисті, тому дивимось глибше: скільки «негативів» за назвою мають рамки? Відкрийте 7 поверхневих негативів із вирвами й вирішіть для кожного: помилка розмітки, помилка відбору чи перейменування серії.',
+    },
+    {
+      type: 'h3',
+      text: '4. Знайдіть витік',
+    },
+    {
+      type: 'p',
+      text: 'Порахуйте, скільки valid/test-зображень мають пару в train, і подивіться на 3 найсильніші пари поруч. Перевірте очима найслабшу пару з `overlaps.csv`: якщо це хибний збіг, підніміть `--min-inliers`.',
     },
     {
       type: 'code',
       lang: 'python',
-      code: `import csv
-
-rows = list(csv.DictReader(open("manifest.csv", encoding="utf-8")))
-fields = sorted({r["field"] for r in rows})
-if len(fields) < 3:
-    raise SystemExit("Потрібно щонайменше 3 поля для grouped split")
-
-test_fields = set(fields[-1:])
-val_fields = set(fields[-2:-1])
-for r in rows:
-    r["split"] = "test" if r["field"] in test_fields else (
-        "val" if r["field"] in val_fields else "train")
-
-with open("manifest_split.csv", "w", newline="", encoding="utf-8") as f:
-    w = csv.DictWriter(f, fieldnames=rows[0].keys())
-    w.writeheader(); w.writerows(rows)
-print({s: sum(r["split"] == s for r in rows) for s in ["train","val","test"]})`,
-    },
-    {
-      type: 'p',
-      text: 'Перевірте, що жодне поле не зустрічається у двох split-ах. Це і є захист від {{data-leakage}}.',
+      code: `cross = [p for p in overlaps if p["a_split"] != p["b_split"]]
+leaked = defaultdict(set)
+for p in cross:
+    for f, s in ((p["a"], p["a_split"]), (p["b"], p["b_split"])):
+        if s != "train":
+            leaked[s].add(f)
+print({s: len(v) for s, v in leaked.items()})   # {'valid': 13, 'test': 7}`,
     },
     {
       type: 'h3',
-      text: '6. Порахуйте дисбаланс і шум',
+      text: '5. Grouped split',
+    },
+    {
+      type: 'code',
+      lang: 'powershell',
+      code: `python grouped_split.py --by series   # для порівняння: витоки лишаються
+python grouped_split.py               # за групами перекриття: 0 перетинів`,
     },
     {
       type: 'p',
-      text: 'Порахуйте кількість вирв і фонових плиток, середню площу рамки, частку порожніх `.txt`. Запишіть, які класи й текстури недопредставлені.',
+      text: 'Ядро — жадібний розподіл груп: найбільші першими, кожна в split із найбільшим недобором. Скрипт сам перевіряє, що жодна група й жодна пара з `overlaps.csv` не перетинає межу split-ів, і збирає `data/grouped/` через hardlink.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `def assign(groups, ratios, seed):
+    order = list(groups)
+    random.Random(seed).shuffle(order)
+    order.sort(key=lambda g: -groups[g])          # великі групи — першими
+    total, filled, out = sum(groups.values()), dict.fromkeys(SPLITS, 0), {}
+    for g in order:
+        split = max(SPLITS, key=lambda s: ratios[SPLITS.index(s)] * total - filled[s])
+        out[g] = split
+        filled[split] += groups[g]
+    return out`,
+    },
+    {
+      type: 'p',
+      text: 'Спробуйте `--seed 1` і `--seed 2`: кількість рамок у valid/test помітно змінюється. Одна оцінка mAP на ~100 зображеннях — шумна.',
+    },
+    {
+      type: 'h3',
+      text: '6. Конвертація у COCO',
+    },
+    {
+      type: 'p',
+      text: 'Розмір кожного кадру — з файлу (PIL читає лише заголовок). Скрипт перевіряє YOLO → COCO → YOLO: розбіжність має бути < 10⁻⁴ частки кадру.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `with Image.open(img_path) as im:          # не константа 640!
+    W, H = im.size
+for line in label.read_text().splitlines():
+    cls, cx, cy, w, h = map(float, line.split())
+    coco["annotations"].append({
+        "id": len(coco["annotations"]), "image_id": image_id, "category_id": int(cls),
+        "bbox": [(cx - w / 2) * W, (cy - h / 2) * H, w * W, h * H],
+        "area": w * W * h * H, "iscrowd": 0})`,
+    },
+    {
+      type: 'code',
+      lang: 'powershell',
+      code: `python yolo2coco.py --split train
+python yolo2coco.py --split valid
+python yolo2coco.py --split test`,
+    },
+    {
+      type: 'p',
+      text: 'Самостійно: конвертація в {{pascal-voc}} (XML, `xmin ymin xmax ymax`) — 10 рядків на основі `yolo2coco.py`.',
+    },
+    {
+      type: 'h3',
+      text: '7. Правила й перехресна анотація',
+    },
+    {
+      type: 'p',
+      text: 'Запишіть `rules.md`: мінімальний розмір вирви, межа рамки (воронка чи з викидом), тінь, частково видимі й злиті вирви, що робити з «негативом» із вирвою. Потім друга людина розмічає 20 % плиток наосліп, і ви рахуєте узгодженість.',
+    },
+    {
+      type: 'code',
+      lang: 'python',
+      code: `def agreement(boxes_a, boxes_b, thr=0.5):
+    pairs = sorted(((iou(a[1:], b[1:]), i, j)
+                    for i, a in enumerate(boxes_a) for j, b in enumerate(boxes_b)), reverse=True)
+    used_a, used_b, tp = set(), set(), 0
+    for v, i, j in pairs:
+        if v < thr:
+            break
+        if i not in used_a and j not in used_b:
+            used_a.add(i); used_b.add(j); tp += 1
+    return tp, len(boxes_a) - tp, len(boxes_b) - tp   # збіг, лише A, лише B`,
+    },
+    {
+      type: 'h3',
+      text: '8. (Опційно) Ціна витоку в mAP',
+    },
+    {
+      type: 'p',
+      text: 'Навчіть yolo26n на старому split Roboflow (~1 год на CPU) і порахуйте {{map}} окремо на valid-зображеннях, що перекриваються з train, і на решті. Пам’ятайте про конфаундер: підмножини відрізняються ще й складом серій.',
     },
     {
       type: 'h2',
@@ -323,13 +441,13 @@ print({s: sum(r["split"] == s for r in rows) for s in ["train","val","test"]})`,
     {
       type: 'checklist',
       items: [
-        '100–200 плиток зібрані й внесені в manifest.',
-        'Правила розмітки записані.',
-        'Перехресна перевірка 20 % виконана.',
-        'Експорт YOLO перевірено.',
-        'Отримано COCO-версію.',
-        'Grouped split не перетинає поля/дати.',
-        'Пораховано дисбаланс і шум.',
+        'Запущено `audit.py`: manifest, overlaps, label_issues.',
+        'Таблиця серій: частки зображень і рамок, ефективний розмір вирв.',
+        'Розібрано «негативи» з рамками, рішення в `rules.md`.',
+        'Пораховано витік у старому split.',
+        'Grouped split без перетинів: `data/grouped/data.yaml`.',
+        'COCO-експорт пройшов round-trip перевірку.',
+        'Перехресна анотація 20 %, пораховано F1 між анотаторами.',
       ],
     },
     {
@@ -339,7 +457,7 @@ print({s: sum(r["split"] == s for r in rows) for s in ["train","val","test"]})`,
     },
     {
       type: 'p',
-      text: '`work/07-data/`: {{dataset}}, `manifest_split.csv`, `coco.json`, `data.yaml` і звіт про правила, {{imbalance}} та ризики {{data-leakage}}.',
+      text: '`work/07-data/`: ноутбук із заповненими `TODO`, `rules.md`, `out/manifest_split.csv`, `out/*_coco.json`, графіки й звіт про правила, {{imbalance}} та ризики {{data-leakage}}.',
     },
     {
       type: 'h2',
@@ -349,9 +467,9 @@ print({s: sum(r["split"] == s for r in rows) for s in ["train","val","test"]})`,
     {
       type: 'ul',
       items: [
-        'Пояснюєте різницю {{yolo-format}}, {{coco-format}} і {{pascal-voc}}.',
-        'Можете показати, чому ваш split не має {{data-leakage}}.',
-        'Розумієте, як {{imbalance}} вплине на метрики.',
+        'Пояснюєте різницю {{yolo-format}}, {{coco-format}} і {{pascal-voc}} і чому конвертації потрібен розмір кадру.',
+        'Можете показати, чому ваш split не має {{data-leakage}}, і чому split за іменами чи серіями цього не гарантує.',
+        'Розумієте, як дисбаланс серій і масштабу вплине на метрики й на вибір `imgsz`/тайлінгу.',
       ],
     },
   ],
