@@ -3,6 +3,7 @@ import RichText from './RichText.vue'
 import CodeBlock from './CodeBlock.vue'
 import QuizBlock from './QuizBlock.vue'
 import ChecklistBlock from './ChecklistBlock.vue'
+import HyperLab from './HyperLab.vue'
 
 defineProps({
   block: { type: Object, required: true },
@@ -71,6 +72,8 @@ defineProps({
     <div class="figure__art" role="img" :aria-label="block.caption" v-html="block.svg" />
     <figcaption class="figure__caption"><RichText :text="block.caption" /></figcaption>
   </figure>
+
+  <HyperLab v-else-if="block.type === 'hyperlab'" />
 
   <div v-else-if="block.type === 'divider'" class="rule-divider" />
 </template>
