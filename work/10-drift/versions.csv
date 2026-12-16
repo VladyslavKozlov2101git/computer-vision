@@ -1,0 +1,5 @@
+version,date,data_n,preprocessing,split,conf,metric,note,source
+/9,—,606,—,—,0.20,повнота ~25 % (за статтею),база,personal-course/07-drift-active-learning
+/15,2026-10-04,+46,2–98 (контраст),—,0.45,повнота 82 % (18/22),донавчання,personal-course/07-drift-active-learning
+local_C_s0,2026-12-14,751 (563/113/75),imgsz 640,grouped,0.25,test mAP50 0.665 · mAP50-95 0.264 · F1 0.619,YOLO26-n режим C seed 0,work/08-finetune/out/grouped_C_s0_test_metrics.csv
+next,після розмітки,+50 кропів із queue,imgsz 640 (+ тайлінг для location),grouped + нові групи,переобрати на valid,—,наступний оберт flywheel після work/10-drift/out/queue.csv,planned
