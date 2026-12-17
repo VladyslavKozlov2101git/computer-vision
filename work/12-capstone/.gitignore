@@ -1,0 +1,10 @@
+data/
+out/
+runs/
+models/
+*.pt
+*.onnx
+
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+__pycache__/

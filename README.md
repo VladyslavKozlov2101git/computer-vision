@@ -10,6 +10,8 @@ computer-vision/
 ├── technologies.md        # перелік технологій і програма курсу
 ├── applied-lessons.md     # прикладні (практичні) заняття курсу
 ├── dissertation-course-analysis.md  # порівняння курсу з дисертацією
+├── course-app/            # застосунок із 12 заняттями (Vue 3 + Vite)
+├── work/                  # практика: 01-images … 12-capstone (скрипти, ноутбуки, README)
 ├── personal-course/       # 9 занять під дисертацію (тека: theory.md + practice.md)
 └── technologies/          # детальний розбір кожної технології
     ├── README.md          # індекс усіх розборів

@@ -836,7 +836,48 @@ function quantFig() {
   return svg(256, o)
 }
 
+// один scale на тензор, де поруч координати й confidence (числа з work/11-edge/models/int8_full.onnx)
+function sharedScaleFig() {
+  const scale = 4.94
+  const fmt = (v) => String(v).replace('.', ',')
+  const row = (y, name, v, unit, c) => {
+    const q = Math.round(v / scale)
+    return (
+      B(20, y, 150, 50, `${name}\n${fmt(v)}${unit}`, 'k') +
+      A(172, y + 25, 238, y + 25) +
+      A(412, y + 25, 468, y + 25, c) +
+      B(470, y, 230, 50, `round = ${q}\nназад: ${fmt(+(q * scale).toFixed(1))}${unit}`, c)
+    )
+  }
+  let o = T(325, 20, 'Concat → один тензор', 'b') + T(585, 20, 'після INT8', 'b') + T(95, 20, 'FP32', 'b')
+  o += R(240, 40, 170, 130, 'a') + T(325, 105, `÷ scale = ${fmt(scale)}\nспільний для\nвсіх чисел`)
+  o += row(40, 'координата x', 312, ' px', 'a') + row(120, 'confidence', 0.53, '', 'd')
+  o += T(360, 196, 'координата втратила 1 px, а confidence зникла: усі рамки «невпевнені» → mAP = 0', 'sm')
+  return svg(212, o)
+}
+
 /* ---------------- 12 ---------------- */
+
+// test F1 з work/12-capstone/out/methods.csv
+function methodsFig() {
+  const rows = [
+    ['FP32, повний кадр', 0.481, 0.747],
+    ['INT8, повний кадр', 0.374, 0.747],
+    ['FP32, плитка 2500', 0.556, 0.771],
+    ['INT8, плитка 2500', 0.57, 0.779],
+  ]
+  const X = (v) => 190 + v * 480
+  let o = T(190, 16, 'серія location', 'sm b c c-m', 'start') + T(310, 16, 'решта test', 'sm b c c-a', 'start')
+  rows.forEach(([name, loc, rest], i) => {
+    const y = 34 + i * 50
+    o += T(180, y + 17, name, i === 3 ? 'b' : '', 'end')
+    o += R(X(0), y, X(loc) - X(0), 15, 'm', 2) + T(X(loc) + 8, y + 8, f2(loc), 'sm', 'start')
+    o += R(X(0), y + 18, X(rest) - X(0), 15, 'a', 2) + T(X(rest) + 8, y + 26, f2(rest), 'sm', 'start')
+  })
+  o += `<line x1="${X(0)}" y1="28" x2="${X(0)}" y2="224" class="ln c-k" stroke-width="1"/>`
+  o += T(X(0), 238, 'F1: 0', 'sm', 'start') + T(X(1), 238, '1', 'sm')
+  return svg(250, o)
+}
 
 function pipelineFig() {
   let o = flow(40, 62, [
@@ -885,5 +926,7 @@ export const figures = [
   { lesson: 'drift-active-learning', after: 'flywheel', svg: flywheelFig(), caption: 'Data flywheel: модель сама підказує, які кадри розмітити наступними.' },
   { lesson: 'edge-onnx-quantization', after: 'onnx', svg: onnxFig(), caption: 'Один ONNX-файл запускається на різному залізі через різні runtime.' },
   { lesson: 'edge-onnx-quantization', after: 'quantization', svg: quantFig(), caption: 'INT8-квантизація: діапазон float відображається на 256 цілих рівнів через scale і zero_point.' },
+  { lesson: 'edge-onnx-quantization', after: 'head', svg: sharedScaleFig(), caption: 'Чому INT8 на весь граф дає mAP = 0: координати й confidence в одному тензорі ділять спільний scale.' },
+  { lesson: 'pipeline-capstone', after: 'methods', svg: methodsFig(), caption: 'Тайлінг піднімає F1 на великих кадрах і прибирає втрату від INT8; решта test не страждає.' },
   { lesson: 'pipeline-capstone', after: 'stages', svg: pipelineFig(), caption: 'Наскрізний пайплайн курсу й заняття, де кожен етап розбирали.' },
 ]

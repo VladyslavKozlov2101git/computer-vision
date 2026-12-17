@@ -1,0 +1,14 @@
+name,file,where,column,expected,tol
+08 · test mAP50 (режим C seed 0),08-finetune/out/grouped_C_s0_test_metrics.csv,,mAP50,0.665,0.02
+08 · test F1 при conf 0.25,08-finetune/out/grouped_C_s0_test_metrics.csv,,F1,0.619,0.02
+08 · val F1 при conf 0.25,08-finetune/out/grouped_C_s0_val_metrics.csv,,F1,0.693,0.02
+09 · маска / bbox-формула,09-segmentation/out/area_summary.csv,,mask_to_formula_area,2.143,0.05
+09 · перетинів лінії BoT-SORT,09-segmentation/out/tracking_summary.csv,name=pan_bot,crossings,15,1
+10 · test PSI confidence,10-drift/out/drift_summary.csv,scope=all,conf_psi,0.040,0.02
+10 · test F1 серії location,10-drift/out/monitor_metrics.csv,split=test;group=location,F1,0.473,0.03
+10 · entropy: помилок за 20 % бюджету,10-drift/out/active_eval.csv,strategy=entropy;budget=0.2,error_capture,0.395,0.05
+11 · test mAP50 ONNX FP32,11-edge/out/quality.csv,variant=fp32,mAP50,0.663,0.02
+11 · test mAP50 ONNX INT8 static,11-edge/out/quality.csv,variant=int8_static,mAP50,0.616,0.03
+11 · розмір INT8 static МБ,11-edge/out/models.csv,variant=int8_static,size_mb,3.16,0.1
+12 · test F1 FP32 на повному кадрі,12-capstone/out/methods.csv,format=fp32;tile=full,F1,0.628,0.02
+12 · test F1 релізу (INT8 + плитка 2500),12-capstone/out/methods.csv,format=int8_static;tile=2500,F1,0.682,0.03
