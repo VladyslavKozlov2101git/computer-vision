@@ -32,7 +32,7 @@ export default {
     },
     {
       type: 'p',
-      text: '{{onnx|ONNX}} — відкритий формат графа моделі, «PDF для нейромереж»: вузли (`Conv`, `Mul`, `Concat`) + ваги. Виконує його {{onnx-runtime|ONNX Runtime}} через провайдери: CPU, CUDA, {{tensorrt|TensorRT}}. На борту тоді потрібні лише numpy, OpenCV і onnxruntime — саме так написано `detector.py`.',
+      text: '{{onnx|ONNX}} — відкритий формат графа моделі, «PDF для нейромереж»: вузли (`Conv`, `Mul`, `Concat`) + ваги. Виконує його {{onnx-runtime|ONNX Runtime}} через провайдери: CPU, {{cuda|CUDA}}, {{tensorrt|TensorRT}}. На борту тоді потрібні лише numpy, OpenCV і onnxruntime — саме так написано `detector.py`.',
     },
     {
       type: 'code',
@@ -204,7 +204,7 @@ quantize_static(
     {
       type: 'ul',
       items: [
-        '**{{jetson|Jetson}}** (Orin Nano й старші) — GPU + CUDA/{{tensorrt|TensorRT}}; звідси FP16/INT8 engine: `export(format="engine", half=True)` запускають **на самому Jetson**.',
+        '**{{jetson|Jetson}}** (Orin Nano й старші) — GPU + {{cuda|CUDA}}/{{tensorrt|TensorRT}}; звідси FP16/INT8 engine: `export(format="engine", half=True)` запускають **на самому Jetson**.',
         '**Raspberry Pi** — слабкий CPU: INT8 і nano-моделі, часто разом із {{npu|NPU}} (Hailo).',
         '**{{npu|NPU}}** — найвища ефективність на {{int8|INT8}}, але свій SDK і обмежений набір вузлів; `TopK` і `GatherElements` часто лишаються на CPU.',
       ],

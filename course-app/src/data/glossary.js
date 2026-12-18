@@ -1403,6 +1403,19 @@ const legacyGlossary = [
       'GIS-частина споживає уніфікований вихід (bbox/маски + метрики), тому YOLOv11 → YOLO26 → RT-DETR можна міняти, не чіпаючи решту пайплайна.',
     related: ['pipeline', 'reproducibility', 'yolo'],
   },
+  {
+    id: 'cuda',
+    code: 'GLS-104',
+    term: 'CUDA',
+    uk: 'Платформа NVIDIA для GPU',
+    aliases: ['cuda'],
+    category: 'edge',
+    lessons: [8, 11],
+    short: 'Технологія NVIDIA для обчислень на GPU; через неї PyTorch і ONNX Runtime запускають модель на відеокарті.',
+    definition:
+      'CUDA дає змогу виконувати обчислення на GPU NVIDIA. У PyTorch це device="cuda", в ONNX Runtime — окремий провайдер. Працює лише на картах NVIDIA (і Jetson); на CPU чи чужому GPU потрібен інший провайдер. Виклики на GPU асинхронні, тож для чесного заміру latency потрібен torch.cuda.synchronize().',
+    related: ['tensorrt', 'onnx-runtime', 'jetson', 'latency'],
+  },
 ]
 
 const LEGACY_LESSON_MAP = {
